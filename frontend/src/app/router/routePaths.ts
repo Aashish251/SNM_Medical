@@ -27,6 +27,7 @@ export const ROUTE_MS_ADMIN_MASTER_REPORT = `${ROUTE_MS_ADMIN_BASE}/master-repor
 export const ROUTE_ADMIN_BASE = "/admin";
 export const ROUTE_ADMIN_DASHBOARD = `${ROUTE_ADMIN_BASE}/dashboard`;
 export const ROUTE_ADMIN_USERS = `${ROUTE_ADMIN_BASE}/users`;
+export const ROUTE_ADMIN_CONTENT = `${ROUTE_ADMIN_BASE}/content`;
 export const ROUTE_ADMIN_REGISTRATION_REPORT = `${ROUTE_ADMIN_BASE}/registration-report`;
 export const ROUTE_ADMIN_DAILY_REPORT = `${ROUTE_ADMIN_BASE}/daily-report`;
 export const ROUTE_ADMIN_DUTY_CHART = `${ROUTE_ADMIN_BASE}/duty-chart`;

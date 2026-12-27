@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { ProfileQuote } from "./ProfileQuote";
+import { usePublishedProfileQuotesQuery } from "@entities/website-content/api";
+import { defaultProfileQuotes } from "@entities/website-content/model";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "@app/store/hooks";
 import { Header } from "@admin/components/layout/header";
@@ -227,7 +230,7 @@ function QuickActionItem({
 
 function ProfileSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr_260px]">
+    <div className="grid gap-4 @5xl/content:grid-cols-[250px_minmax(0,1fr)_220px]">
       <Skeleton className="h-[480px] w-full rounded-2xl" />
       <div className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -321,6 +324,8 @@ export function Profile() {
 
   const { data: dropdownData } = useGetRegistrationDropdownDataQuery();
   const dropdowns = dropdownData?.data;
+  const quoteQuery = usePublishedProfileQuotesQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 60_000 });
+  const quotes = quoteQuery.data ? (quoteQuery.data.profileQuotes ?? defaultProfileQuotes) : undefined;
 
   const profile = profileResponse?.data;
 
@@ -601,7 +606,7 @@ export function Profile() {
   // Navigation
   const handleEditProfile = () => {
     if (!userId) return;
-    navigate(ROUTE_ADMIN_PROFILE_EDIT, { state: { userId, profile } });
+    navigate(`${ROUTE_ADMIN_PROFILE_EDIT}?userId=${encodeURIComponent(userId)}`);
   };
 
   /* ---------------------------------------------------------------- */
@@ -676,11 +681,7 @@ export function Profile() {
         <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-[#E0F2FE] text-[#0284C7] mt-2.5">
           {resolvedQualification}
         </span>
-
-        {/* Quote */}
-        <p className="mt-3.5 text-[12px] italic text-slate-500 text-center leading-relaxed px-2 font-serif">
-          &ldquo;Seva is the true purpose of life.&rdquo;
-        </p>
+        <ProfileQuote quote={quotes?.second} placement="card" />
       </div>
 
       {/* Contact details */}
@@ -908,12 +909,7 @@ export function Profile() {
     <Card className="rounded-2xl border border-slate-200/90 p-5 shadow-sm bg-white py-0">
       <CardContent className="p-0">
         {sectionHeader(Shield, "Security Information")}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
-          <InfoRow label="Favorite Food" value={d(profile?.favoriteFood)} />
-          <InfoRow label="Hobbies" value={d(profile?.hobbies)} />
-          <InfoRow label="Nickname" value={d(profile?.childhoodNickname)} />
-          <InfoRow label="Mother's Name" value={d(profile?.motherMaidenName)} />
-        </div>
+        <p>Recovery answers are private. Use profile editing to replace an answer.</p>
       </CardContent>
     </Card>
   );
@@ -949,16 +945,16 @@ export function Profile() {
   );
 
   const motivationalBanner = (
-    <Card className="rounded-2xl bg-gradient-to-br from-blue-50/90 via-sky-50/50 to-blue-100/40 border border-blue-100 p-4 shadow-sm py-0 relative overflow-hidden">
-      <CardContent className="p-0 flex items-center gap-3.5">
-        <div className="flex items-center justify-center size-12 rounded-full bg-blue-600/10 text-[#0066FF] shrink-0">
+    <Card className="rounded-2xl border border-blue-100 bg-blue-50 p-4 shadow-sm">
+      <CardContent className="flex items-start gap-3 p-0">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-600/10">
           <Heart className="size-6 text-[#0066FF]" />
         </div>
-        <div>
-          <p className="font-bold text-[13px] text-slate-900 leading-snug">
+        <div className="min-w-0">
+          <p className="text-base font-semibold leading-snug text-slate-900">
             Together for a Healthier Tomorrow
           </p>
-          <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+          <p className="mt-1 text-base leading-relaxed text-slate-800">
             Small acts of service create a healthier, kinder world.
           </p>
         </div>
@@ -1005,7 +1001,7 @@ export function Profile() {
   /* ---------------------------------------------------------------- */
 
   const profileLayout = (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[270px_1fr_250px] xl:grid-cols-[280px_1fr_260px] gap-4 sm:gap-5 items-start">
+    <div className="grid grid-cols-1 @2xl/content:grid-cols-2 @5xl/content:grid-cols-[250px_minmax(0,1fr)_220px] @7xl/content:grid-cols-[280px_minmax(0,1fr)_260px] gap-4 sm:gap-5 items-start">
       {/* Left sidebar */}
       <div className="space-y-4">{profileSidebar}</div>
 
@@ -1026,7 +1022,7 @@ export function Profile() {
       </div>
 
       {/* Right sidebar */}
-      <div className="space-y-4 md:col-span-2 lg:col-span-1">
+      <div className="space-y-4 @2xl/content:col-span-2 @5xl/content:col-span-1">
         {quickActions}
         {motivationalBanner}
         {accountStatusWidget}
@@ -1049,8 +1045,8 @@ export function Profile() {
 
       <Main className="flex flex-1 flex-col gap-4 sm:gap-5">
         {/* ── Page header ───────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
+        <header className="flex min-w-0 flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
             {isViewingOtherUser && (
               <Button
                 variant="outline"
@@ -1071,18 +1067,12 @@ export function Profile() {
                 : "View your account details and keep your information up to date."}
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Quote box */}
-            <div className="hidden md:block rounded-xl bg-blue-50/70 border border-blue-100 px-4 py-2.5 text-right">
-              <p className="text-[13px] italic text-slate-600 leading-snug font-serif">
-                &ldquo;Serving with compassion for a healthier tomorrow.&rdquo;
-              </p>
-              <p className="text-[11px] font-semibold text-[#0066FF] mt-0.5">
-                ~ Medical Sewa 💙
-              </p>
-            </div>
-          </div>
-        </div>
+          <ProfileQuote quote={quotes?.first} placement="header" />
+          {quoteQuery.isError && !quoteQuery.data && <p role="alert" className="text-sm text-slate-800">
+            Profile quotes could not be loaded.{" "}
+            <button type="button" className="underline" onClick={() => void quoteQuery.refetch()}>Retry</button>
+          </p>}
+        </header>
 
         {/* ── Tab bar (custom pill-style, matching Figma) ──────── */}
         <ProfileTabs active={activeTab} onChange={setActiveTab} />

@@ -9,20 +9,7 @@ import { DataTableRowActions } from "./data-table-row-actions";
 export const patientsColumns: ColumnDef<Patient>[] = [
   {
     id: "select",
-    header: ({ table }) => (
-      <Checkbox
-        checked={
-          table.getIsAllPageRowsSelected()
-            ? true
-            : table.getIsSomePageRowsSelected()
-              ? "indeterminate"
-              : false
-        }
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-        className="translate-y-0.5"
-      />
-    ),
+    header: () => <span className="sr-only">Select patient</span>,
     meta: {
       className: cn("inset-s-0 z-10 rounded-tl-[inherit] max-md:sticky"),
     },
@@ -30,7 +17,7 @@ export const patientsColumns: ColumnDef<Patient>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label={`Select ${row.original.patientName} (${row.original.regnNo})`}
         className="translate-y-0.5"
       />
     ),
@@ -100,7 +87,7 @@ export const patientsColumns: ColumnDef<Patient>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Age" />
     ),
-    cell: ({ row }) => <div>{row.getValue("age")} yrs</div>,
+    cell: ({ row }) => <div>{row.original.age == null ? "Unknown" : row.original.age + " yrs"}</div>,
   },
   {
     accessorKey: "gender",
@@ -108,7 +95,7 @@ export const patientsColumns: ColumnDef<Patient>[] = [
       <DataTableColumnHeader column={column} title="Gender" />
     ),
     cell: ({ row }) => (
-      <span className="capitalize">{row.getValue("gender")}</span>
+      <span className="capitalize">{row.original.gender ?? "Unknown"}</span>
     ),
     filterFn: (row, id, value: unknown) =>
       Array.isArray(value) &&
@@ -128,7 +115,7 @@ export const patientsColumns: ColumnDef<Patient>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Reg. Date" />
     ),
-    cell: ({ row }) => <div>{row.getValue("registrationDate")}</div>,
+    cell: ({ row }) => <div>{row.original.registrationDate || "Unknown"}</div>,
   },
   {
     id: "actions",

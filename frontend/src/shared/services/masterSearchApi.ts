@@ -20,6 +20,24 @@ type ChangeStatusPayload = {
   regId: number;
 };
 
+type SearchRow = Omit<SearchResponse["data"][number], "isApproved"> & {
+  isApproved?: unknown;
+  isapproved?: unknown;
+  approved?: unknown;
+};
+
+export function normalizeSearchResponse(response: Omit<SearchResponse, "data"> & { data: SearchRow[] }): SearchResponse {
+  return {
+    ...response,
+    data: response.data.map((row) => {
+      const flag = row.isApproved ?? row.isapproved ?? row.approved;
+      const approved = flag === true || flag === 1 ||
+        (typeof flag === "string" && ["1", "yes", "true"].includes(flag.trim().toLowerCase()));
+      return { ...row, isApproved: approved ? 1 : 0 };
+    }),
+  };
+}
+
 type ChangeUsersRolePayload = Record<string, unknown> & {
   regId: string;
 };
@@ -33,6 +51,7 @@ export const MasterSearchApi = baseApi.injectEndpoints({
         body: payload,
       }),
       providesTags: [{ type: "MasterSearch", id: "LIST" }],
+      transformResponse: normalizeSearchResponse,
     }),
 
     getChangeStatus: builder.mutation<unknown, ChangeStatusPayload>({

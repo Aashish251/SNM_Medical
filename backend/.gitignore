@@ -19,6 +19,7 @@ logs/
 
 # uploads & temp files
 uploads/
+var/website-content/
 temp/
 
 # OS files

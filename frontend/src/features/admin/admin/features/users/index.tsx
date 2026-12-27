@@ -27,7 +27,7 @@ import {
   ProfessionalDetailsStep,
   LoginDetailsStep,
 } from "@widgets/registration-wizard";
-import { useRegisterUserMutation } from "@features/register/services";
+import { useCheckRegistrationAvailabilityMutation, useRegisterUserMutation } from "@features/register/services";
 import { createRegistrationFormData } from "@entities/registration";
 import { FormValues } from "@shared/types/CommonType";
 import { trimFormValues } from "@shared/lib/formValidation";
@@ -35,7 +35,6 @@ import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import LoadingSpinner from "@shared/components/LoadingSpinner";
 import { ApiErrorDialog } from "@shared/components/ApiErrorDialog";
-import { toast as hotToast } from "react-hot-toast";
 import { toast as sonnerToast } from "sonner";
 import {
   UserPlus,
@@ -48,6 +47,7 @@ import {
 
 export function Users() {
   const [triggerRegisterUser] = useRegisterUserMutation();
+  const [checkAvailability] = useCheckRegistrationAvailabilityMutation();
   const navigate = useNavigate();
   const [disabled, setDisabled] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -110,8 +110,7 @@ export function Users() {
       const formData = createRegistrationFormData(registrationData);
 
       await triggerRegisterUser(formData).unwrap();
-      hotToast.success("Medical staff member registered successfully!");
-      sonnerToast.success("Medical staff member registered successfully!");
+      sonnerToast.success("Staff registration request received.");
 
       setSuccessInfo({
         name: registrationData.fullName,
@@ -156,7 +155,7 @@ export function Users() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -198,7 +197,7 @@ export function Users() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <div className="flex max-w-full flex-wrap items-center gap-2 self-start sm:self-center">
                 <Button
                   size="sm"
                   variant="outline"
@@ -263,6 +262,7 @@ export function Users() {
               >
                 {currentStep === 1 && (
                   <PersonalDetailsStep
+                    checkAvailability={async (identity) => (await checkAvailability(identity).unwrap()).data}
                     form={form}
                     dropdownOption={dropdownOption}
                     cities={cities}

@@ -9,8 +9,8 @@ export interface PatientApiItem {
   email: string;
   address: string;
   guardianName: string;
-  age: number;
-  gender: string;
+  age: number | null;
+  gender: string | null;
   disease: string;
   createdAt?: string;
   updatedAt?: string;

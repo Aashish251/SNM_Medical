@@ -1,4 +1,3 @@
-import React from "react";
 import {
   Select,
   SelectTrigger,
@@ -8,7 +7,7 @@ import {
 } from "@shared/components/ui/select";
 import { Label } from "@shared/components/ui/label";
 import { RequiredMark, FieldErrorText } from "./FormHelpers";
-import { Controller, Control, FieldValues, Path } from "react-hook-form";
+import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { validationRules } from "@shared/lib/formValidation";
 
 interface SelectOption {

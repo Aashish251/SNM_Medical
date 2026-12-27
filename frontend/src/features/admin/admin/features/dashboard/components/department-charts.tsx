@@ -18,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@admin/components/ui/card";
-import { departmentChartData } from "../data/dashboard-data";
 import type { DepartmentStatItem } from "../services/dashboardApi";
 
 interface DepartmentChartsProps {
@@ -34,11 +33,7 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
         fill: item.color || "#3B82F6",
       }));
     }
-    return departmentChartData.labels.map((label, i) => ({
-      name: label,
-      value: departmentChartData.values[i] || 0,
-      fill: departmentChartData.colors[i] || "#3B82F6",
-    }));
+    return [];
   }, [departmentStats]);
 
   const barChartData = React.useMemo(() => {
@@ -53,6 +48,8 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
   const totalStaff = React.useMemo(() => {
     return chartItems.reduce((acc, curr) => acc + curr.value, 0);
   }, [chartItems]);
+
+  if (!chartItems.length) return <p>{departmentStats ? "No departments recorded." : "Department statistics unavailable."}</p>;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

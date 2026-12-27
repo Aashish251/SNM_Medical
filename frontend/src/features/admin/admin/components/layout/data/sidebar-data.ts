@@ -1,4 +1,5 @@
 import {
+  ROUTE_ADMIN_CONTENT,
   ROUTE_ADMIN_DAILY_REPORT,
   ROUTE_ADMIN_DASHBOARD,
   ROUTE_ADMIN_DUTY_CHART,
@@ -21,6 +22,7 @@ import {
 import { type SidebarData } from "../types";
 import {
   LayoutDashboard,
+  PanelsTopLeft,
   UserPlus,
   AudioWaveform,
   Command,
@@ -138,17 +140,17 @@ export const sidebarData: SidebarData = {
           icon: FileSpreadsheet,
           items: [
             {
-              title: "Patient Registration Report",
+              title: "Registration Report",
               url: ROUTE_ADMIN_REGISTRATION_REPORT,
               icon: ClipboardList,
             },
             {
-              title: "Patient Daily Report",
+              title: "Daily Report",
               url: ROUTE_ADMIN_DAILY_REPORT,
               icon: CalendarDays,
             },
             {
-              title: "Patient Master Report",
+              title: "Master Report",
               url: ROUTE_ADMIN_MASTER_REPORT,
               icon: FileSpreadsheet,
             },
@@ -180,6 +182,11 @@ export const sidebarData: SidebarData = {
     {
       title: "Other",
       items: [
+        {
+          title: "Website Content",
+          url: ROUTE_ADMIN_CONTENT,
+          icon: PanelsTopLeft,
+        },
         {
           title: "Profile",
           url: ROUTE_ADMIN_PROFILE,

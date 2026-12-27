@@ -1,17 +1,20 @@
+import { downloadSpreadsheet } from "./spreadsheet";
+
 /**
  * Shared Report Export & Print Utilities
  */
 
-export function exportToCsv(filename: string, headers: string[], rows: (string | number)[][]) {
-  const sanitize = (val: string | number | undefined | null) => {
-    if (val === null || val === undefined) return '""';
-    const str = String(val).replace(/"/g, '""');
-    return `"${str}"`;
-  };
+export function csvCell(val: string | number | undefined | null) {
+  if (val === null || val === undefined) return '""';
+  const text = typeof val === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(val) ? "'" + val : String(val);
+  const str = text.replace(/"/g, '""');
+  return `"${str}"`;
+}
 
+export function exportToCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const csvContent = [
-    headers.map(sanitize).join(","),
-    ...rows.map((row) => row.map(sanitize).join(",")),
+    headers.map(csvCell).join(","),
+    ...rows.map((row) => row.map(csvCell).join(",")),
   ].join("\r\n");
 
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
@@ -29,7 +32,8 @@ export function triggerPrint() {
   window.print();
 }
 
-export function escapeReportHtml(value: string | number) {
+export function escapeReportHtml(value: string | number | null | undefined) {
+  if (value === null || value === undefined) return "";
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -48,23 +52,19 @@ function wrapReportHtml(title: string, content: string) {
 }
 
 export function exportHtmlToExcel(filename: string, title: string, content: string) {
-  const blob = new Blob(["\uFEFF", wrapReportHtml(title, content)], {
-    type: "application/vnd.ms-excel;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename.endsWith(".xls") ? filename : `${filename}.xls`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadSpreadsheet(filename, content, title);
 }
 
 export function printReportHtml(title: string, content: string) {
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) return;
+  printHtmlDocument(wrapReportHtml(title, content));
+}
+
+export function printHtmlDocument(html: string, printWindow = window.open("", "_blank")) {
+  if (!printWindow || printWindow.closed) return false;
   printWindow.document.open();
-  printWindow.document.write(wrapReportHtml(title, content));
+  printWindow.document.write(html);
   printWindow.document.close();
   printWindow.focus();
-  window.setTimeout(() => printWindow.print(), 300);
+  window.setTimeout(() => { if (!printWindow.closed) printWindow.print(); }, 300);
+  return true;
 }

@@ -1,7 +1,6 @@
-import React from "react";
 import { Textarea } from "@shared/components/ui/textarea";
 import { FieldErrorText, RequiredMark } from "./FormHelpers";
-import { UseFormRegisterReturn, FieldError } from "react-hook-form";
+import type { UseFormRegisterReturn, FieldError } from "react-hook-form";
 
 interface TextareaFieldProps {
   label: string;

@@ -1,5 +1,5 @@
 import React from "react";
-import { StepperProps } from "@shared/types/CommonType";
+import type { StepperProps } from "@shared/types/CommonType";
 export const Stepper: React.FC<StepperProps> = ({
   steps,
   currentStep,
@@ -14,7 +14,7 @@ export const Stepper: React.FC<StepperProps> = ({
         <div
           className="h-1 bg-to-two-right-theme-gradient rounded-full transition-all duration-500"
           style={{
-            width: `${((currentStep - 1) / (steps.length - 1)) * 100}%`,
+            width: `${percent}%`,
           }}
         ></div>
       </div>

@@ -66,10 +66,7 @@ export function MasterSearchCards({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {data.map((user) => {
         const isSelected = !!rowSelection[user.id];
-        const isApproved =
-          user.status === "approved" ||
-          user.isApproved === 1 ||
-          user.isApproved === ("1" as unknown);
+        const isApproved = user.status === "approved";
         const name = `${user.title ? user.title + " " : ""}${user.fullName}`;
         const profileRoute = ROUTE_ADMIN_PROFILE;
         const initials =
@@ -131,13 +128,12 @@ export function MasterSearchCards({
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link
-                      to={ROUTE_ADMIN_PROFILE_EDIT}
-                      state={{ userId: user.regId }}
+                      to={`${ROUTE_ADMIN_PROFILE_EDIT}?userId=${encodeURIComponent(user.regId)}`}
                     >
                       Edit Profile
                     </Link>
                   </DropdownMenuItem>
-                  {!isApproved && (
+                  {user.status === "pending" && (
                     <DropdownMenuItem
                       disabled={isApproving}
                       onClick={() => onApprove(user.regId)}

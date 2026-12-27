@@ -1,10 +1,10 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { useForm } from "react-hook-form";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@shared/components/ui";
 import { PasswordField } from "@shared/components/FormInputs/PasswordField";
-import { ResetPassword, UserRegIdObj } from "../type";
+import type { ResetPassword } from "../type";
 import { ANIM } from "../constants/constants";
 import { useResetPasswordMutation } from "../service/ForgotPasswordApi";
 import { toast } from "@shared/lib/toast";
@@ -13,10 +13,10 @@ import { SNM_NAV_LOGIN_LINK } from "@shared/constants";
 import { validationRules } from "@shared/lib/formValidation";
 interface Props {
   onReset: () => void;
-  userRegIdObj: UserRegIdObj;
+  resetToken: string;
 }
 
-const ResetPasswordForm: React.FC<Props> = ({ onReset, userRegIdObj }) => {
+const ResetPasswordForm: React.FC<Props> = ({ onReset, resetToken }) => {
   const {
     register,
     handleSubmit,
@@ -31,7 +31,7 @@ const ResetPasswordForm: React.FC<Props> = ({ onReset, userRegIdObj }) => {
 
   const onSubmit = async (data: ResetPassword) => {
     try {
-      const payload = { ...data, ...userRegIdObj };
+      const payload = { ...data, resetToken };
       const promise = triggerResetPassword(payload).unwrap();
 
       const response = await toast.promise(promise, {
@@ -40,7 +40,7 @@ const ResetPasswordForm: React.FC<Props> = ({ onReset, userRegIdObj }) => {
         error: "Failed to reset password. Please try again.",
       });
 
-      if (response) {
+      if (response?.success) {
         onReset?.();
         reset();
         navigate(SNM_NAV_LOGIN_LINK);

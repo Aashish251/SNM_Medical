@@ -38,7 +38,7 @@ const uploadFileToCloudinary = async (
     return null;
   }
 
-  const validCategories = ['profile', 'certificates', 'others'];
+  const validCategories = ['profile', 'certificates', 'others', 'website'];
   if (!validCategories.includes(category)) {
     throw new Error(`Invalid category: ${category}`);
   }
@@ -56,12 +56,12 @@ const uploadFileToCloudinary = async (
       folder: `snm_medical/${category}`,
       public_id: publicId,
       resource_type: 'auto',
-      overwrite: true,
+      type: category === 'certificates' ? 'authenticated' : 'upload',
+      overwrite: false,
     };
 
     logger.info('Uploading file to Cloudinary', {
       category,
-      path: file.path,
       folder: uploadOptions.folder,
     });
 
@@ -69,8 +69,6 @@ const uploadFileToCloudinary = async (
 
     logger.info('File uploaded to Cloudinary successfully', {
       category,
-      publicId: result.public_id,
-      secureUrl: result.secure_url,
     });
 
     // Remove local temporary file
@@ -80,7 +78,6 @@ const uploadFileToCloudinary = async (
       }
     } catch (cleanupErr) {
       logger.warn('Failed to clean up temp file after Cloudinary upload', {
-        path: file.path,
         error: cleanupErr.message,
       });
     }
@@ -113,7 +110,7 @@ const saveFileToLocalDisk = async (
   }
 
   try {
-    const validCategories = ['profile', 'certificates', 'others'];
+    const validCategories = ['profile', 'certificates', 'others', 'website'];
     if (!validCategories.includes(category)) {
       throw new Error(`Invalid category: ${category}`);
     }
@@ -180,17 +177,33 @@ const uploadFile = async (
     return null;
   }
 
+  const handle = await fs.promises.open(file.path, 'r');
+  const header = Buffer.alloc(8);
+  try {
+    await handle.read(header, 0, header.length, 0);
+  } finally {
+    await handle.close();
+  }
+  const ext = path.extname(file.originalname).toLowerCase();
+  const valid = (['.jpg', '.jpeg'].includes(ext) && header.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) ||
+    (ext === '.png' && header.equals(Buffer.from('89504e470d0a1a0a', 'hex'))) ||
+    (category === 'certificates' && ext === '.pdf' && header.toString('ascii', 0, 5) === '%PDF-');
+  if (!valid) {
+    await fs.promises.unlink(file.path);
+    throw new Error('Invalid file contents');
+  }
+
   if (isCloudinaryConfigured()) {
     try {
       return await uploadFileToCloudinary(file, category, userId, userName);
     } catch (err) {
-      logger.warn('Cloudinary upload failed, attempting local fallback...', {
-        error: err.message,
-      });
+      if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_DIR) throw new Error('File storage unavailable');
+      logger.warn('Cloudinary unavailable, using local storage');
       return await saveFileToLocalDisk(file, category, userId, userName);
     }
   }
 
+  if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_DIR) throw new Error('File storage unavailable');
   logger.info('Cloudinary not configured, storing file locally.');
   return await saveFileToLocalDisk(file, category, userId, userName);
 };

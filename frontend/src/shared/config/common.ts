@@ -22,7 +22,7 @@ import type { IconType } from "react-icons";
 import { FaFacebook, FaTwitter, FaInstagram, FaYoutube } from "react-icons/fa";
 import { LuStethoscope } from "react-icons/lu";
 import { MdAppRegistration, MdOutlineWaterDrop } from "react-icons/md";
-import { City, FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 
 export type FooterService = {
   title: string;

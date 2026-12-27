@@ -1,16 +1,12 @@
-
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Carousel } from "@shared/components/Carousel";
-import { HOME_ABOUT_TITLE, HOME_ABOUT_CONTENT } from "../config";
 import {
   HOME_ABOUT_PAGE_CONTENT,
   HOME_ABOUT_PAGE_TITLE,
-  HOME_ABOUT_SECTION_CONTENT,
-  HOME_ABOUT_SECTION_TITLE,
 } from "@shared/constants";
 
 interface AboutItem {
+  id: string;
   image: string;
   title: string;
   content: string;
@@ -36,8 +32,8 @@ export default function AboutSection({ aboutImages }: AboutSectionProps) {
       </div>
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 overflow-hidden">
         <Carousel
-          slides={aboutImages.map((item, index) => (
-            <div key={index} className="outline-none p-10">
+          slides={aboutImages.map((item) => (
+            <div key={item.id} className="outline-none p-2 sm:p-10">
               {/* Card wrapper with shadow and border */}
               <div className="bg-white rounded-3xl shadow-2xl border-2 border-gray-200 overflow-hidden transform transition-all duration-300 hover:shadow-3xl">
                 <div className="grid md:grid-cols-2 gap-0 items-center">
@@ -45,13 +41,13 @@ export default function AboutSection({ aboutImages }: AboutSectionProps) {
                   <div className="relative h-80 md:h-96 w-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-white p-6">
                     <img
                       src={item?.image}
-                      alt={`About Slide ${index + 1}`}
+                      alt={item.title}
                       className="w-full h-full object-contain mix-blend-multiply rounded-2xl"
                     />
                   </div>
 
                   {/* Content Side */}
-                  <div className="p-10 md:p-14 text-left bg-white">
+                  <div className="min-w-0 break-words p-5 sm:p-10 md:p-14 text-left bg-white">
                     <h3 className="text-2xl md:text-3xl font-bold text-gray-800 mb-6 bg-to-two-right-theme-gradient bg-clip-text text-transparent">
                       {item?.title}
                     </h3>

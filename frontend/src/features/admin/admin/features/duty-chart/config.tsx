@@ -45,11 +45,6 @@ export function createDutyChartConfig(
     ],
     formFields: [
       {
-        name: "title",
-        label: "Samagam Title",
-        placeholder: "e.g., 58TH MAHARASHTRA NIRANKARI SANT SAMAGAM",
-      },
-      {
         name: "date",
         label: "Date",
         type: "date",

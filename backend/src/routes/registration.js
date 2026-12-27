@@ -1,3 +1,5 @@
+const authenticateToken = require('../middlewares/auth');
+const { isAdmin } = require('../middlewares/role');
 const express = require('express');
 const router = express.Router();
 const upload = require('../middlewares/upload');
@@ -33,6 +35,7 @@ router.get('/cities/:stateId',
 );
 
 router.post('/check-email',
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Registration']
      #swagger.summary = 'Check email availability'
      #swagger.description = 'Check if an email address is already registered in the system.'
@@ -47,10 +50,10 @@ router.post('/check-email',
      #swagger.responses[400] = { description: 'Invalid email format' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
-  registrationController.checkEmail
+  authenticateToken, isAdmin, registrationController.checkEmail
 );
 
-router.post('/check-availability', registrationController.checkAvailability);
+router.post('/check-availability', authenticateToken, isAdmin, registrationController.checkAvailability);
 
 router.post('/register',
   /* #swagger.tags = ['Registration']
@@ -62,7 +65,6 @@ router.post('/register',
      #swagger.parameters['email'] = { in: 'formData', type: 'string', required: true, description: 'Email address', example: 'john.doe@example.com' }
      #swagger.parameters['password'] = { in: 'formData', type: 'string', required: true, description: 'Password (min 6 chars)', example: 'Pass123' }
      #swagger.parameters['mobileNumber'] = { in: 'formData', type: 'string', required: true, description: '10-digit mobile number', example: '9876543210' }
-     #swagger.parameters['role'] = { in: 'formData', type: 'string', required: true, enum: ['user', 'admin', 'medical_staff'], description: 'User role', example: 'medical_staff' }
      #swagger.parameters['gender'] = { in: 'formData', type: 'string', enum: ['Male', 'Female', 'Other'], description: 'Gender' }
      #swagger.parameters['dateOfBirth'] = { in: 'formData', type: 'string', description: 'Date of birth (YYYY-MM-DD)' }
      #swagger.parameters['stateId'] = { in: 'formData', type: 'integer', description: 'State ID' }
@@ -86,6 +88,7 @@ router.post('/register',
 );
 
 router.post('/upload-profile',
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Registration']
      #swagger.summary = 'Upload profile image'
      #swagger.description = 'Upload a profile image separately. Returns the file path.'
@@ -94,7 +97,7 @@ router.post('/upload-profile',
      #swagger.responses[200] = { description: 'Profile image uploaded successfully' }
      #swagger.responses[400] = { description: 'No profile image uploaded' }
   */
-  upload.single('profileImage'),
+  authenticateToken, isAdmin, upload.single('profileImage'),
   registrationController.uploadProfileImage
 );
 

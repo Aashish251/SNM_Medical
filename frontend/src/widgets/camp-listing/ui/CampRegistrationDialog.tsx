@@ -1,3 +1,4 @@
+import { mailDraft } from "@shared/utils/mailDraft";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@shared/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@shared/components/ui/dialog";
@@ -26,12 +27,10 @@ export function CampRegistrationDialog({
   onOpenChange,
 }: CampRegistrationDialogProps) {
   const [form, setForm] = useState(EMPTY_REGISTRATION);
-  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setForm(EMPTY_REGISTRATION);
-      setSubmitted(false);
     }
   }, [open]);
 
@@ -56,32 +55,19 @@ export function CampRegistrationDialog({
           <DialogTitle>{camp ? actionLabel : labels.registrationDialogTitle}</DialogTitle>
           <div className="text-sm leading-relaxed text-muted-foreground">
             {camp
-              ? labels.registrationDialogDescription(camp.title)
+              ? "Contact the organizer to confirm availability for " + camp.title + "."
               : "Select a camp to continue your registration."}
           </div>
         </DialogHeader>
 
         {camp ? (
-          submitted ? (
-            <div className="space-y-6">
-              <div className="rounded-3xl border border-border bg-card p-6 text-center">
-                <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Registration complete</p>
-                <h2 className="mt-4 text-2xl font-semibold text-foreground">Thank you, {form.name}!</h2>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Your {camp.entryType === "walk-in" ? "visit" : "appointment"} request for {camp.title} has been recorded. The camp organizing team will contact you soon.
-                </p>
-              </div>
-              <DialogFooter>
-                <Button variant="secondary" type="button" onClick={() => setSubmitted(false)}>
-                  Register another camp
-                </Button>
-                <Button type="button" onClick={() => onOpenChange(false)}>
-                  Close
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : (
-            <form onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }} className="space-y-6">
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!camp.email) return;
+            window.location.href = mailDraft(camp.email, actionLabel + " - " + camp.title, [
+              camp.title, "Preferred time: " + form.preferredTime, form.name, form.email, form.phone,
+            ]);
+          }} className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="donation-name">Full name</Label>
@@ -130,16 +116,16 @@ export function CampRegistrationDialog({
                 <p className="mt-1 text-sm text-muted-foreground">{camp.driveDate} · {camp.startTime} – {camp.endTime}</p>
               </div>
 
+              <p className="text-sm">Online booking is unavailable. {camp.email ? "Open an email draft and send your request to " + camp.email + ". The organizer must confirm it." : "Contact the organizer directly."} {camp.phone && "Phone: " + camp.phone}</p>
               <DialogFooter>
                 <Button variant="secondary" type="button" onClick={() => setForm(EMPTY_REGISTRATION)}>
                   Reset
                 </Button>
-                <Button type="submit" disabled={!canSubmit}>
-                  {actionLabel}
+                <Button type="submit" disabled={!canSubmit || !camp.email}>
+                  Open email request
                 </Button>
               </DialogFooter>
             </form>
-          )
         ) : (
           <div className="rounded-3xl border border-border bg-card p-6 text-center">
             <p className="text-sm text-muted-foreground">No camp selected.</p>

@@ -22,10 +22,14 @@ import {
   useAdminMasterSearchPagination,
 } from "./hooks/use-admin-master-search-filters";
 import { SELECT_NONE_VALUE } from "./constants";
-import { createDefaultSearchPayload } from "./lib/mappers";
+import { createDefaultSearchPayload, filterValuesToPayload } from "./lib/mappers";
 import type { MasterSearchFilterValues } from "./types";
 
+import { MasterSearchApi } from "@shared/services/masterSearchApi";
+import { useAppDispatch } from "@app/store/hooks";
+
 export function MasterSearch() {
+  const dispatch = useAppDispatch();
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
   const [hasSearched, setHasSearched] = useState(false);
 
@@ -42,14 +46,13 @@ export function MasterSearch() {
     form: filterForm,
     searchPayload,
     setSearchPayload,
-    onAdvancedSearch,
     resetFilters,
     departmentOptions,
     qualificationOptions,
     sewaLocationOptions,
     stateOptions,
     cityOptions,
-  } = useAdminMasterSearchFilters(pageLimit, sortState);
+  } = useAdminMasterSearchFilters(pageLimit);
 
   const selectedIds = useMemo(
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
@@ -89,20 +92,12 @@ export function MasterSearch() {
       (values.isPresent && values.isPresent !== SELECT_NONE_VALUE)
     );
 
-    if (!hasParams) {
-      // When no search parameters entered: load new registration data to top of grid
-      setSortState({ column: "regId", direction: "DESC" });
-      setSearchPayload({
-        ...createDefaultSearchPayload(pageLimit),
-        sortBy: "regId",
-        sortOrder: "DESC",
-        page: 1,
-        limit: pageLimit,
-      });
-    } else {
-      onAdvancedSearch(values);
-    }
-
+    const payload = hasParams
+      ? filterValuesToPayload(values, pageLimit, sortState.column, sortState.direction)
+      : { ...createDefaultSearchPayload(pageLimit), sortBy: "regId", sortOrder: "DESC" as const };
+    if (!hasParams) setSortState({ column: "regId", direction: "DESC" });
+    setSearchPayload(payload);
+    void dispatch(MasterSearchApi.endpoints.masterSearch.initiate(payload, { subscribe: false, forceRefetch: true }));
     setHasSearched(true);
     setCurrentPage(1);
     setRowSelection({});
@@ -119,12 +114,7 @@ export function MasterSearch() {
   // Calculate dynamic stat counts
   const { activeCount, pendingCount } = useMemo(() => {
     if (!users.length) return { activeCount: 0, pendingCount: 0 };
-    const approvedInPage = users.filter(
-      (u) =>
-        u.status === "approved" ||
-        u.isApproved === 1 ||
-        u.isApproved === ("1" as unknown)
-    ).length;
+    const approvedInPage = users.filter((user) => user.status === "approved").length;
 
     const ratio = approvedInPage / users.length;
     const active =
@@ -275,11 +265,7 @@ export function MasterSearch() {
         {/* Fallback dialogs for modal triggers if invoked via shortcuts */}
         <MasterSearchDialogs
           filterForm={filterForm}
-          onFilterSubmit={(values) => {
-            onAdvancedSearch(values);
-            setCurrentPage(1);
-            setRowSelection({});
-          }}
+          onFilterSubmit={handleSearchSubmit}
           isFetching={isFetching}
           departmentOptions={departmentOptions}
           qualificationOptions={qualificationOptions}

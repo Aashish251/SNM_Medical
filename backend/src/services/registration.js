@@ -8,7 +8,11 @@ const { ConflictError, ValidationError } = require("../utils/errorHandler");
 const BCRYPT_ROUNDS = 12;
 const MAX_REGISTRATION_AGE = 120;
 
-const isDatabaseFlagSet = (value) => value === true || value === 1 || value === "1";
+function readAvailabilityFlag(value) {
+  if (value === true || value === 1 || value === "1") return true;
+  if (value === false || value === 0 || value === "0") return false;
+  throw new Error("Unable to verify registration details.");
+}
 
 const getAgeFromDateOfBirth = (dateOfBirth) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateOfBirth || ""));
@@ -68,15 +72,25 @@ const findExistingUser = async ({ email = "", mobileNo = "" } = {}) => {
     return { emailExists: false, mobileExists: false, available: true };
   }
 
+  // Older registrations can have an unset deletion flag and formatted contact details.
   const [rows] = await promisePool.execute(
     `SELECT
-      (SELECT COUNT(1) FROM registration_tbl WHERE is_deleted = 0 AND ? <> '' AND LOWER(TRIM(email)) = ?) > 0 AS email_exists,
-      (SELECT COUNT(1) FROM registration_tbl WHERE is_deleted = 0 AND ? <> '' AND mobile_no = ?) > 0 AS mobile_exists`,
-    [cleanEmail, cleanEmail, cleanMobile, cleanMobile]
+      EXISTS (
+        SELECT 1 FROM registration_tbl
+        WHERE (is_deleted = 0 OR is_deleted IS NULL) AND ? <> ''
+          AND LOWER(TRIM(REPLACE(REPLACE(REPLACE(email, CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' '))) = ?
+      ) AS email_exists,
+      EXISTS (
+        SELECT 1 FROM registration_tbl
+        WHERE (is_deleted = 0 OR is_deleted IS NULL) AND ? <> ''
+          AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(mobile_no),
+            ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '') IN (?, ?, ?, ?)
+      ) AS mobile_exists`,
+    [cleanEmail, cleanEmail, cleanMobile, cleanMobile, `+91${cleanMobile}`, `91${cleanMobile}`, `0${cleanMobile}`]
   );
 
-  const emailExists = isDatabaseFlagSet(rows[0]?.email_exists);
-  const mobileExists = isDatabaseFlagSet(rows[0]?.mobile_exists);
+  const emailExists = readAvailabilityFlag(rows[0]?.email_exists);
+  const mobileExists = readAvailabilityFlag(rows[0]?.mobile_exists);
 
   return {
     emailExists,
@@ -91,7 +105,7 @@ const findExistingUser = async ({ email = "", mobileNo = "" } = {}) => {
 const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, genderValue }) => [
   "insert",
   0,
-  data.userType || "ms",
+  "ms",
   loginId,
   data.title || "Mr",
   data.fullName,
@@ -109,9 +123,9 @@ const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, gend
   parseInt(data.shiftTimeId, 10) || 0,
   filePaths.profileImagePath || "",
   filePaths.certificatePath || "",
-  parseInt(data.isPresent, 10) || 0,
-  parseInt(data.passEntry, 10) || 0,
-  parseInt(data.sewaLocationId, 10) || 0,
+  0,
+  0,
+  0,
   "", // placeholder required by stored procedure
   parseFloat(data.experience) || 0,
   data.lastSewa || "",
@@ -122,7 +136,7 @@ const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, gend
   data.childhoodNickname || "",
   data.motherMaidenName || "",
   data.hobbies || "",
-  parseInt(data.isAaproved, 10) || 0,
+  0,
 ];
 
 /**
@@ -299,8 +313,8 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
 
   data.email = normalizeEmail(data.email);
   data.mobileNo = normalizePhone(data.mobileNo);
-  data.password = String(rawUserData.password ?? "").trim();
-  data.confirmPassword = String(rawUserData.confirmPassword ?? "").trim();
+  data.password = String(rawUserData.password ?? "");
+  data.confirmPassword = String(rawUserData.confirmPassword ?? "");
 
   // 1. Validation (Fail-fast before DB queries)
   validateUserData(data);
@@ -329,8 +343,9 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
   // 3. Normalize values and hash password
   const genderValue = normalizeGender(data.gender);
   const hashedPassword = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-  const userType = data.userType || "ms";
-  const loginId = `${userType}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const loginId = `ms_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  if (typeof filePaths === "function") filePaths = await filePaths();
 
   // 4. Build parameter array and execute stored procedure
   const paramArr = buildUserProfileParams({
@@ -346,7 +361,7 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
     paramArr
   );
 
-  logger.info("User registered successfully", { email: data.email, loginId });
+  logger.info("User registered successfully", { loginId });
 
   return {
     success: true,

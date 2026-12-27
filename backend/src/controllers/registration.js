@@ -16,8 +16,6 @@ const uploadRegistrationFiles = async (files = {}) => {
       : Promise.resolve(null),
   ]);
 
-  if (profileImagePath) logger.info("Profile image uploaded", { path: profileImagePath });
-  if (certificatePath) logger.info("Certificate uploaded", { path: certificatePath });
 
   return { profileImagePath, certificatePath };
 };
@@ -91,17 +89,12 @@ exports.registerUser = async (req, res, next) => {
       return sendResponse(res, 400, false, "No registration data provided");
     }
 
-    let filePaths = {};
-    try {
-      filePaths = await uploadRegistrationFiles(files);
-    } catch (uploadError) {
-      logger.error("File upload failed", { error: uploadError.message });
-      return sendResponse(res, 400, false, `File upload failed: ${uploadError.message}`);
-    }
-
-    const result = await registrationService.createUser(userData, filePaths);
-    return sendSuccess(res, "User registered successfully!", result, 201);
+    await registrationService.createUser(userData, () => uploadRegistrationFiles(files));
+    return sendSuccess(res, 'Registration request received.', null, 201);
   } catch (error) {
+    if (/already registered|duplicate entry/i.test(error.message) || error.code === 'ER_DUP_ENTRY') {
+      return sendSuccess(res, 'Registration request received.', null, 201);
+    }
     next(error);
   }
 };

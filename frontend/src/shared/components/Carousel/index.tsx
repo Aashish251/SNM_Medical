@@ -1,7 +1,7 @@
-import Slider from "react-slick";
+import Slider, { type Settings } from "react-slick";
 import { motion } from "framer-motion";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
-import { CarouselProps } from "@shared/types/CarouselType";
+import type { CarouselProps } from "@shared/types/CarouselType";
 import "@shared/styles/carouselStyle.css";
 
 
@@ -26,6 +26,7 @@ const PrevArrow = ({ onClick }: { onClick?: () => void }) => (
 );
 
 export function Carousel({
+    ref,
     slides,
     dots = true,
     autoPlay = true,
@@ -33,7 +34,7 @@ export function Carousel({
     className,
     ...props
 }: CarouselProps) {
-    const settings = {
+    const settings: Settings = {
         dots: dots,
         infinite: true,
         speed: 500,
@@ -54,5 +55,5 @@ export function Carousel({
         ),
     };
 
-    return <Slider {...settings} {...(props.settings || {})} className={className}>{slides}</Slider>;
+    return <Slider ref={ref} {...settings} {...(props.settings || {})} className={className}>{slides}</Slider>;
 }

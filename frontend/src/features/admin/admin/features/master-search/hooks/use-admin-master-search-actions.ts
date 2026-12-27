@@ -30,8 +30,7 @@ export function useAdminMasterSearchActions({
   skip = false,
 }: UseAdminMasterSearchActionsParams) {
   const {
-    data: masterSearchData,
-    refetch,
+    currentData: masterSearchData,
     isFetching,
     isLoading,
     isError,
@@ -74,12 +73,11 @@ export function useAdminMasterSearchActions({
         });
 
         await approvePromise;
-        await refetch();
       } catch (err) {
         toast.error(normalizeApiError(err).message);
       }
     },
-    [refetch, triggerGetChangeStatus]
+    [triggerGetChangeStatus]
   );
 
   const onExport = useCallback(async () => {
@@ -131,7 +129,6 @@ export function useAdminMasterSearchActions({
         });
 
         await updatePromise;
-        await refetch();
         onClearSelection();
         roleForm.reset(DEFAULT_ROLE_FORM_VALUES);
         return true;
@@ -140,7 +137,7 @@ export function useAdminMasterSearchActions({
         return false;
       }
     },
-    [onClearSelection, refetch, roleForm, selectedIds, triggerChangeUsersRole]
+    [onClearSelection, roleForm, selectedIds, triggerChangeUsersRole]
   );
 
   const isDeletedValue = roleForm.watch("isDeleted");

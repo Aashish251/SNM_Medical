@@ -8,6 +8,7 @@ export interface UserObject {
 }
 
 export interface AuthState {
+  sessionId?: string;
   isSignedIn: boolean;
   error: string | null;
   userType?: string;

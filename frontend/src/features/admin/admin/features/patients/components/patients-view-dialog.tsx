@@ -52,7 +52,7 @@ export function PatientsViewDialog({
             </div>
             <div>
               <span className="text-muted-foreground block text-xs font-medium">Reg. Date</span>
-              <span>{patient.registrationDate}</span>
+              <span>{patient.registrationDate || "Unknown"}</span>
             </div>
             <div>
               <span className="text-muted-foreground block text-xs font-medium">Patient Name</span>
@@ -64,7 +64,7 @@ export function PatientsViewDialog({
             </div>
             <div>
               <span className="text-muted-foreground block text-xs font-medium">Age & Gender</span>
-              <span>{patient.age} yrs, {patient.gender}</span>
+              <span>{patient.age == null ? "Age unknown" : patient.age + " yrs"}, {patient.gender ?? "Gender unknown"}</span>
             </div>
             <div>
               <span className="text-muted-foreground block text-xs font-medium">Mobile Number</span>

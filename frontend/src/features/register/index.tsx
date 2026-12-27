@@ -32,14 +32,25 @@ const Register = () => {
     resetStep,
     dropdownOption,
     dropdownLoading,
+    dropdownError,
+    retryDropdowns,
     cities,
     citiesLoading,
     form,
   } = useRegistrationForm();
 
   // Show loading spinner until dropdown data is loaded
-  if (dropdownLoading || !dropdownOption) {
+  if (dropdownLoading) {
     return <LoadingSpinner />;
+  }
+
+  if (!dropdownOption || dropdownError) {
+    return (
+      <div className="mx-auto max-w-lg pt-32 text-center" role="alert">
+        <p>Unable to load the registration options.</p>
+        <button type="button" className="underline" onClick={() => void retryDropdowns()}>Retry</button>
+      </div>
+    );
   }
 
   const { handleSubmit } = form;
@@ -72,7 +83,7 @@ const Register = () => {
       const formData = createRegistrationFormData(trimmedData);
 
       await triggerRegisterUser(formData).unwrap();
-      toast.success("Registered successfully!");
+      toast.success("Registration request received.");
       setDisabled(false);
       navigate("/login"); // redirect on success
     } catch (error) {
@@ -85,7 +96,7 @@ const Register = () => {
   return (
     <div className="bg-gray-50 min-h-screen flex flex-col items-center font-sans pt-[120px] md:pt-[90px] lg:pt-[100px]">
       <ApiErrorDialog message={submitError} onClose={() => setSubmitError("")} />
-      <div className="max-w-6xl w-full p-8">
+      <div className="max-w-6xl w-full px-3 py-5 sm:p-8">
         <Stepper
           steps={STEPS}
           currentStep={currentStep}
@@ -105,7 +116,7 @@ const Register = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white rounded-2xl shadow-xl border-2 border-gray-200 p-10"
+          className="bg-white rounded-2xl shadow-xl border-2 border-gray-200 p-4 sm:p-7 lg:p-10"
         >
           {currentStep === 1 && (
             <PersonalDetailsStep

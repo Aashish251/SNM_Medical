@@ -1,9 +1,13 @@
+const authenticateToken = require('../middlewares/auth');
+const { isStaff, isAdmin } = require('../middlewares/role');
 const express = require("express");
 const dutyChartController = require("../controllers/dutyChartController");
 
 const router = express.Router();
+router.use(authenticateToken, isStaff);
 
 router.get("/departments",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'List duty departments'
      #swagger.description = 'Fetch department options directly via sp_department_master stored procedure.'
@@ -15,6 +19,7 @@ router.get("/departments",
 );
 
 router.get("/staff",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'List registered staff for duty assignment'
      #swagger.description = 'Fetch staff names from registration_tbl for duty chart assignment with optional department filter.'
@@ -27,6 +32,7 @@ router.get("/staff",
 );
 
 router.get("/charts",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'List duty charts'
      #swagger.description = 'List duty chart summaries, optionally filtered by department and year.'
@@ -40,6 +46,7 @@ router.get("/charts",
 
 // New: List all duty entries (flattened with chart context)
 router.get("/entries",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'List all duty entries'
      #swagger.description = 'List all duty entries flattened with chart context, optionally filtered by department and year.'
@@ -52,6 +59,7 @@ router.get("/entries",
 );
 
 router.get("/charts/by-key/:department/:year",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Get duty chart by department and year'
      #swagger.description = 'Retrieve the duty chart entries for an HTML dropdown key such as NURSES_2026.'
@@ -65,6 +73,7 @@ router.get("/charts/by-key/:department/:year",
 );
 
 router.get("/charts/:chartId",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Get duty chart by ID'
      #swagger.description = 'Retrieve one duty chart with all entries.'
@@ -77,20 +86,21 @@ router.get("/charts/:chartId",
 );
 
 // New: Create a chart without entries
-router.post("/charts",
+router.post("/charts", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Create duty chart'
-     #swagger.description = 'Create a new duty chart without entries.'
+     #swagger.description = 'Create an empty chart using the current Samagam published in Website Content.'
      #swagger.parameters['body'] = {
        in: 'body',
        required: true,
        schema: {
-         $title: '58TH MAHARASHTRA NIRANKARI SANT SAMAGAM',
          $department: 'NURSES',
          $date: '2026-01-01'
        }
      }
      #swagger.responses[201] = { description: 'Duty chart created successfully' }
+     #swagger.responses[409] = { description: 'No current Samagam is published' }
      #swagger.responses[400] = { description: 'Invalid duty chart data' }
      #swagger.responses[500] = { description: 'Failed to create duty chart' }
   */
@@ -98,16 +108,16 @@ router.post("/charts",
 );
 
 // New: Update a chart's details
-router.put("/charts/:chartId",
+router.put("/charts/:chartId", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Update duty chart'
-     #swagger.description = 'Update title, department, and date for a duty chart.'
+     #swagger.description = 'Update department and date. The chart keeps its saved Samagam title.'
      #swagger.parameters['chartId'] = { in: 'path', type: 'integer', required: true, example: 1 }
      #swagger.parameters['body'] = {
        in: 'body',
        required: true,
        schema: {
-         $title: '58TH MAHARASHTRA NIRANKARI SANT SAMAGAM',
          $department: 'NURSES',
          $date: '2026-01-01'
        }
@@ -121,7 +131,8 @@ router.put("/charts/:chartId",
 );
 
 // New: Delete a chart and all its entries
-router.delete("/charts/:chartId",
+router.delete("/charts/:chartId", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Delete duty chart'
      #swagger.description = 'Delete a duty chart and all its entries.'
@@ -133,7 +144,8 @@ router.delete("/charts/:chartId",
   dutyChartController.deleteChart
 );
 
-router.get("/charts/:chartId/export",
+router.get("/charts/:chartId/export", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Export duty chart'
      #swagger.description = 'Export one duty chart as CSV.'
@@ -146,15 +158,15 @@ router.get("/charts/:chartId/export",
   dutyChartController.exportChart
 );
 
-router.post("/entries",
+router.post("/entries", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Create duty chart entry'
-     #swagger.description = 'Create a duty chart if needed, then append a duty entry.'
+     #swagger.description = 'Append an entry for the current published Samagam, creating a chart if needed.'
      #swagger.parameters['body'] = {
        in: 'body',
        required: true,
        schema: {
-         $title: '58TH MAHARASHTRA NIRANKARI SANT SAMAGAM',
          $department: 'NURSES',
          $date: '2026-01-01',
          $name: 'Asha Sharma',
@@ -163,13 +175,15 @@ router.post("/entries",
        }
      }
      #swagger.responses[201] = { description: 'Duty chart entry saved successfully' }
+     #swagger.responses[409] = { description: 'No current Samagam is published' }
      #swagger.responses[400] = { description: 'Invalid duty chart data' }
      #swagger.responses[500] = { description: 'Failed to save duty chart entry' }
   */
   dutyChartController.createEntry
 );
 
-router.put("/charts/:chartId/entries/:entryId",
+router.put("/charts/:chartId/entries/:entryId", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Update duty chart entry'
      #swagger.description = 'Update name, contact number, shift, and status for a duty chart entry.'
@@ -193,7 +207,8 @@ router.put("/charts/:chartId/entries/:entryId",
   dutyChartController.updateEntry
 );
 
-router.delete("/charts/:chartId/entries/:entryId",
+router.delete("/charts/:chartId/entries/:entryId", isAdmin,
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Delete duty chart entry'
      #swagger.description = 'Delete one entry from a duty chart.'

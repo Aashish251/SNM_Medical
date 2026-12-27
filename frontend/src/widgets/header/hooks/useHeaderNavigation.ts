@@ -40,6 +40,7 @@ export function useHeaderNavigation() {
 
   const location = useLocation();
   const dispatch = useAppDispatch();
+  const sessionId = useAppSelector(state => state.auth.sessionId);
   const navigate = useNavigate();
 
   const isAuthenticated = useAppSelector((state) => state.auth.isSignedIn);
@@ -47,6 +48,16 @@ export function useHeaderNavigation() {
   const loggedInUserDetails = useAppSelector((state) => state.auth.userDetails);
 
   const pathname = location.pathname;
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [drawerOpen]);
 
   const filteredNavLinks = useMemo(() => {
     const rawNavLinks =
@@ -65,9 +76,9 @@ export function useHeaderNavigation() {
 
   const handleLogout = useCallback(() => {
     dispatch(signOut());
-    localStorage.setItem("snm-session-event", JSON.stringify({ type: "logout", at: Date.now() }));
+    localStorage.setItem("snm-session-event", JSON.stringify({ type: "logout", sessionId, at: Date.now() }));
     navigate(SNM_NAV_LOGIN_LINK);
-  }, [dispatch, navigate]);
+  }, [dispatch, navigate, sessionId]);
 
   useEffect(() => {
     setActiveMenu(pathname);

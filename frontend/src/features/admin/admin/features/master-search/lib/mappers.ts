@@ -15,7 +15,7 @@ export function resolveUserStatus(
   user: User
 ): MasterSearchUser["status"] {
   if (user.isDeleted == 1 || user.isDeleted == "1") return "deleted";
-  if (user.isApproved) return "approved";
+  if (user.isApproved === 1) return "approved";
   return "pending";
 }
 

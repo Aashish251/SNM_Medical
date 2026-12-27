@@ -32,7 +32,7 @@ router.post('/login',
 router.post('/forgot-password-validate',
   /* #swagger.tags = ['Authentication']
      #swagger.summary = 'Validate forgot password request'
-     #swagger.description = 'Validate user identity before allowing password reset. Verifies email, mobile number, and date of birth.'
+     #swagger.description = 'Validate user identity before allowing password reset. Verifies email, mobile number, and recovery answers.'
      #swagger.parameters['body'] = {
        in: 'body',
        required: true,
@@ -49,14 +49,14 @@ router.post('/forgot-password-validate',
 router.post('/reset-password',
   /* #swagger.tags = ['Authentication']
      #swagger.summary = 'Reset user password'
-     #swagger.description = 'Reset the password for a verified user using their registration ID.'
+     #swagger.description = 'Reset the password for a verified user using a single-use recovery token.'
      #swagger.parameters['body'] = {
        in: 'body',
        required: true,
        schema: { $ref: '#/definitions/ResetPasswordRequest' }
      }
      #swagger.responses[200] = { description: 'Password reset successful' }
-     #swagger.responses[400] = { description: 'Invalid request - missing regId or newPassword' }
+     #swagger.responses[400] = { description: 'Invalid request - invalid token or password' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
   authController.resetPassword

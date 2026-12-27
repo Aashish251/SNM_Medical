@@ -15,9 +15,10 @@ import {
 
 type CampListingWidgetProps = {
   config: CampListingConfig;
+  samagam?: { title: string; subtitle: string };
 };
 
-export function CampListingWidget({ config }: CampListingWidgetProps) {
+export function CampListingWidget({ config, samagam }: CampListingWidgetProps) {
   const {
     searchQuery,
     setSearchQuery,
@@ -69,6 +70,10 @@ export function CampListingWidget({ config }: CampListingWidgetProps) {
           <p className="mt-4 max-w-2xl text-pretty text-base leading-relaxed text-white/90 sm:text-lg">
             {config.heroSubtitle}
           </p>
+          {samagam && <div className="mt-6 max-w-3xl break-words border-t border-white/40 pt-4">
+            <h2 className="text-xl font-semibold">{samagam.title}</h2>
+            {samagam.subtitle && <p className="mt-1">{samagam.subtitle}</p>}
+          </div>}
         </div>
       </section>
 

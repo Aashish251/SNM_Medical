@@ -23,7 +23,7 @@ export function DataTableViewOptions<TData>({
         <Button
           variant='outline'
           size='sm'
-          className='ms-auto hidden h-8 lg:flex'
+          className='h-9'
         >
           <MixerHorizontalIcon className='size-4' />
           View

@@ -70,7 +70,7 @@ export function MasterSearchRoleCard({
   return (
     <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/20 shadow-xs transition-all dark:border-emerald-900/40 dark:bg-emerald-950/20 overflow-hidden">
       {/* Header with light green title bar background */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/80 bg-emerald-100/70 p-4 sm:px-6 dark:border-emerald-900/50 dark:bg-emerald-950/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/80 bg-emerald-200/80 p-4 sm:px-6 dark:border-emerald-900/50 dark:bg-emerald-950">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-200/80 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
             <UserPlus className="h-5 w-5" />

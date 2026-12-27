@@ -32,7 +32,10 @@ import { patientGenderOptions } from "../data/data";
 import { type Patient } from "../data/schema";
 import { patientsColumns as columns } from "./patients-columns";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@admin/components/ui/button";
+import { printPrescription } from "../printPrescription";
 
 type DataTableProps = {
   data: Patient[];
@@ -74,6 +77,8 @@ export function PatientsTable({ data, search, navigate, isLoading }: DataTablePr
       columnVisibility,
     },
     enableRowSelection: true,
+    enableMultiRowSelection: false,
+    getRowId: (patient) => patient.id,
     onPaginationChange,
     onColumnFiltersChange,
     onRowSelectionChange: setRowSelection,
@@ -91,6 +96,8 @@ export function PatientsTable({ data, search, navigate, isLoading }: DataTablePr
     ensurePageInRange(table.getPageCount());
   }, [table, ensurePageInRange]);
 
+  const selectedPatient = table.getRowModel().rows.find((row) => row.getIsSelected())?.original;
+
   return (
     <div
       className={cn(
@@ -102,6 +109,21 @@ export function PatientsTable({ data, search, navigate, isLoading }: DataTablePr
         table={table}
         searchPlaceholder="Filter patients..."
         searchKey="patientName"
+        extraActions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!selectedPatient || isLoading}
+            onClick={() => {
+              if (selectedPatient && !printPrescription(selectedPatient)) {
+                toast.error("Allow pop-ups for this site to print the selected patient.");
+              }
+            }}
+          >
+            <Printer size={16} /> Print selected patient
+          </Button>
+        }
         filters={[
           {
             columnId: "gender",

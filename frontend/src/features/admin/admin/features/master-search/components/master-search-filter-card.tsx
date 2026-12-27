@@ -137,7 +137,7 @@ export function MasterSearchFilterCard({
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
       {/* Header with darker title bar background */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-100/90 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-800/90">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-200 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-950">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
             <Filter className="h-5 w-5" />

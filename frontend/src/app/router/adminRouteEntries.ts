@@ -11,6 +11,11 @@ export type AdminRouteEntry = {
  */
 export const adminRouteEntries: AdminRouteEntry[] = [
   {
+    path: "content",
+    name: "admin-website-content",
+    loader: () => import("@admin/features/website-content"),
+  },
+  {
     path: "dashboard",
     name: "admin-dashboard",
     loader: () =>

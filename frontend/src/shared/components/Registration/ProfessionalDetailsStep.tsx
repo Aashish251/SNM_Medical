@@ -7,7 +7,7 @@ import {
   TextField,
 } from "@shared/components/FormInputs";
 import { SearchableSelect } from "@shared/components/FormInputs/SearchableSelect";
-import { createFileValidation, createTrimOnBlurHandler, validationRules } from "@shared/lib/formValidation";
+import { createFileValidation, validationRules } from "@shared/lib/formValidation";
 import { toast } from "@shared/lib/toast";
 import { requiredFields, STEP_FIELDS } from "@shared/config/common";
 import type { UseFormReturn } from "react-hook-form";
@@ -114,10 +114,9 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <NumberField
           label="Total Experience (Years)"
-          maxLength={4}
           allowDecimal
           maxWholeDigits={2}
-          maxDecimals={1}
+          maxDecimals={2}
           register={register("experience", {
             ...validationRules.experienceYears("Experience"),
             onBlur: (e) => {
@@ -125,7 +124,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
               form.setValue("experience", val, { shouldValidate: true, shouldDirty: true });
             },
           })}
-          placeholder="Enter your experience (e.g. 5 or 2.5)"
+          placeholder="Enter your experience (e.g. 5 or 12.34)"
           error={errors.experience}
         />
 

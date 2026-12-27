@@ -96,7 +96,7 @@ export const trimFormValues = <T extends Record<string, any>>(values: T): T => {
   const result: any = Array.isArray(values) ? [] : {};
   for (const [key, val] of Object.entries(values)) {
     if (typeof val === "string") {
-      result[key] = sanitizeWhitespace(val);
+      result[key] = ["password", "confirmPassword", "newPassword", "currentPassword"].includes(key) ? val : sanitizeWhitespace(val);
     } else if (
       val &&
       typeof val === "object" &&
@@ -408,14 +408,14 @@ export const validationRules = {
     },
   } as ValidationRule,
 
-  /** Optional experience value from 0 to 50 with up to one decimal place. */
+  /** Optional experience value from 0 to 60 with up to two decimal places. */
   experienceYears: (field = "Experience"): ValidationRule => ({
     validate: (value: unknown) => {
       if (value === undefined || value === null || value === "") return true;
-      const str = String(value);
-      const parsed = Number(str);
-      return (Number.isFinite(parsed) && parsed >= 0 && parsed <= 50 && /^\d{1,2}(?:\.\d)?$/.test(str))
-        || `Enter ${field.toLowerCase()} between 0 and 50 years, with up to one decimal place`;
+      const str = typeof value === "number" || typeof value === "string" ? String(value).trim() : "";
+      if (typeof value === "string" && !str) return true;
+      return (/^\d{1,2}(?:\.\d{1,2})?$/.test(str) && Number(str) <= 60)
+        || `Enter ${field.toLowerCase()} between 0 and 60 years, with up to two decimal places`;
     },
   }),
 
@@ -526,9 +526,9 @@ export const validationRules = {
     fieldLabel: string,
     fieldName: string,
     setValue?: (name: any, value: any, options?: any) => void,
-    options?: { onBlur?: (e: any) => void; onChange?: (e: any) => void }
+    options?: { optional?: boolean; onBlur?: (e: any) => void; onChange?: (e: any) => void }
   ): ValidationRule => ({
-    required: `${fieldLabel} is required`,
+    required: options?.optional ? false : `${fieldLabel} is required`,
     minLength: {
       value: 2,
       message: `${fieldLabel} must be at least 2 characters`,
@@ -539,7 +539,7 @@ export const validationRules = {
     },
     validate: (value: unknown) => {
       if (value === undefined || value === null || value === "") {
-        return `${fieldLabel} is required`;
+        return options?.optional || `${fieldLabel} is required`;
       }
       const str = String(value);
       if (isWhitespaceOnly(str)) {

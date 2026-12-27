@@ -1,19 +1,17 @@
 const { readData, updateData } = require('./localDataStore');
+const { getPublishedSamagamTitle } = require('./websiteContent');
 
 const LOCATIONS = ['Dispensary-1', 'Dispensary-2', 'Dispensary-3', 'Langar-1', 'Langar-2', 'Langar-3'];
 const DEFAULTS = {
   registration: {
-    title: '60 Maharashtra Nirankari Sant Samagam',
     dates: ['', '', ''],
     rows: [{ id: '1', department: 'Desp-1', values: [0, 0, 0] }],
   },
   daily: {
-    title: '60TH MAHARASHTRA NIRANKARI SANT SAMAGAM',
     date: '',
     rows: [{ id: '1', department: '', values: [0, 0, 0, 0, 0, 0] }],
   },
   master: {
-    title: '58th Maharashtra Samagam Dispensary Master Report',
     dates: [],
     locations: [...LOCATIONS],
     values: {},
@@ -33,12 +31,6 @@ const assert = (condition, message) => {
     error.statusCode = 400;
     throw error;
   }
-};
-
-const readTitle = (title, fallback) => {
-  const value = typeof title === 'string' ? title.trim() : '';
-  assert(value.length <= 200, 'Report title must be 200 characters or fewer.');
-  return value || fallback;
 };
 
 const readCount = (value) => {
@@ -65,14 +57,11 @@ const readRows = (rows, valueCount, allowEmptyDepartment) => {
 
 const normalizeBuilder = (type, input = {}) => {
   assert(input && typeof input === 'object' && !Array.isArray(input), 'Report data must be an object.');
-  const defaults = DEFAULTS[type];
-  const title = readTitle(input.title, defaults.title);
 
   if (type === 'registration') {
     assert(Array.isArray(input.dates) && input.dates.length === 3, 'Registration reports require three date columns.');
     assert(input.dates.every(isValidDate), 'Dates must use YYYY-MM-DD format.');
     return {
-      title,
       dates: [...input.dates],
       rows: readRows(input.rows, 3, false),
     };
@@ -81,7 +70,6 @@ const normalizeBuilder = (type, input = {}) => {
   if (type === 'daily') {
     assert(isValidDate(input.date), 'Date must use YYYY-MM-DD format.');
     return {
-      title,
       date: input.date,
       rows: readRows(input.rows, LOCATIONS.length, true),
     };
@@ -108,21 +96,23 @@ const normalizeBuilder = (type, input = {}) => {
       };
     });
   });
-  return { title, dates: [...input.dates], locations, values };
+  return { dates: [...input.dates], locations, values };
 };
 
 exports.getReportBuilder = async (type) => {
   assert(Object.hasOwn(DEFAULTS, type), 'Unknown report type.');
-  const data = await readData();
-  return data.reportBuilders?.[type] || JSON.parse(JSON.stringify(DEFAULTS[type]));
+  const [data, title] = await Promise.all([readData(), getPublishedSamagamTitle()]);
+  const builder = data.reportBuilders?.[type] ?? structuredClone(DEFAULTS[type]);
+  return { ...builder, title };
 };
 
 exports.saveReportBuilder = async (type, input) => {
   assert(Object.hasOwn(DEFAULTS, type), 'Unknown report type.');
   const normalized = normalizeBuilder(type, input);
+  const title = await getPublishedSamagamTitle();
   await updateData((data) => {
     data.reportBuilders ||= {};
     data.reportBuilders[type] = normalized;
   });
-  return normalized;
+  return { ...normalized, title };
 };

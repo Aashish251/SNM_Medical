@@ -1,13 +1,11 @@
-import React from "react";
 import { Button } from "@shared/components/ui/button";
 import { TextareaField, TextField } from "@shared/components/FormInputs";
 import { PasswordField } from "@shared/components/FormInputs/PasswordField";
-import { RootState } from "@app/store";
+import type { RootState } from "@app/store";
 import { useSelector } from "react-redux";
-import { useLocation } from "react-router-dom";
 import { validationRules } from "@shared/lib/formValidation";
 
-export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled }: any) => {
+export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = false }: any) => {
   const {
     register,
     watch,
@@ -15,12 +13,12 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
   } = form;
 
   const userType = useSelector((state: RootState) => state.auth.userType);
-  const { state: regId } = useLocation();
+
   return (
     <>
       {/* Responsive grid for inputs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
-        {!regId?.userId && (
+        {!editing && (
           <>
             <PasswordField
               label="Password"
@@ -50,13 +48,14 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
 
         <TextField
           label="What is your favorite food?"
-          required
+          required={!editing}
           register={register(
             "favoriteFood",
             validationRules.securityAnswer(
               "Favorite food",
               "favoriteFood",
-              form.setValue
+              form.setValue,
+              { optional: editing }
             )
           )}
           placeholder="Enter favorite food"
@@ -65,13 +64,14 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
 
         <TextField
           label="What was your childhood nickname?"
-          required
+          required={!editing}
           register={register(
             "childhoodNickname",
             validationRules.securityAnswer(
               "Childhood nickname",
               "childhoodNickname",
-              form.setValue
+              form.setValue,
+              { optional: editing }
             )
           )}
           placeholder="Enter childhood nickname"
@@ -80,13 +80,14 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
 
         <TextField
           label="What is your mother's maiden name?"
-          required
+          required={!editing}
           register={register(
             "motherMaidenName",
             validationRules.securityAnswer(
               "Mother's maiden name",
               "motherMaidenName",
-              form.setValue
+              form.setValue,
+              { optional: editing }
             )
           )}
           placeholder="Enter mother's maiden name"
@@ -95,13 +96,14 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
 
         <TextField
           label="What are your hobbies?"
-          required
+          required={!editing}
           register={register(
             "hobbies",
             validationRules.securityAnswer(
               "Hobbies",
               "hobbies",
-              form.setValue
+              form.setValue,
+              { optional: editing }
             )
           )}
           placeholder="What are your hobbies?"
@@ -110,8 +112,7 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, setDisabled 
 
         {/* Note Section - spans both columns */}
         <p className="col-span-1 sm:col-span-2 text-red-500 text-sm sm:text-md italic mt-2">
-          <strong>Note:</strong> Please remember these questions and answers, as
-          they are required to recover your login ID or password if forgotten.
+          {editing ? "Leave an answer blank to keep the saved answer." : "Remember your answers for password recovery."}
         </p>
 
         {/* Textarea Field - full width */}

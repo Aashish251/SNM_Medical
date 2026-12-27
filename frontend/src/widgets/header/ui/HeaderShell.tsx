@@ -92,7 +92,7 @@ export function HeaderShell({
         <div className="md:hidden">
           <button
             onClick={onOpenDrawer}
-            className="text-white focus:outline-none"
+            className="grid size-11 place-items-center rounded text-white focus-visible:outline-2"
             aria-label="Open navigation menu"
           >
             <svg

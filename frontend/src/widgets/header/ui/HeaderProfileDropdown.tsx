@@ -32,7 +32,7 @@ export function HeaderProfileDropdown({
 
   return (
     <>
-      <span className="py-2 text-white font-semibold transition capitalize">
+      <span className="max-w-44 truncate py-2 text-white font-semibold transition capitalize">
         {userName && `Welcome ${userName} Ji`}
       </span>
       <DropdownMenu>

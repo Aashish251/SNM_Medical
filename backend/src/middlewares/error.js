@@ -6,20 +6,6 @@ const logger = require("../utils/logger");
  * Catches all errors and logs them appropriately
  */
 
-// Sensitive fields to mask in logs
-const SENSITIVE_FIELDS = ["password", "newPassword", "confirmPassword", "currentPassword", "token", "authorization"];
-
-const sanitizeBody = (body) => {
-  if (!body || typeof body !== "object") return body;
-  const sanitized = { ...body };
-  for (const field of SENSITIVE_FIELDS) {
-    if (sanitized[field]) {
-      sanitized[field] = "***MASKED***";
-    }
-  }
-  return sanitized;
-};
-
 module.exports = (err, req, res, next) => {
   const errorId = req.id || `error-${Date.now()}`;
 
@@ -32,8 +18,6 @@ module.exports = (err, req, res, next) => {
     ip: req.ip,
     userId: req.userId || "anonymous",
     userAgent: req.get("user-agent"),
-    stack: err.stack,
-    body: req.body ? JSON.stringify(sanitizeBody(req.body)).substring(0, 500) : "N/A",
   };
 
   // Multer file upload errors
@@ -53,7 +37,7 @@ module.exports = (err, req, res, next) => {
 
   // Validation errors
   if (err.name === "ValidationError") {
-    logger.warn(`Validation Error: ${err.message}`, errorMeta);
+    logger.warn("Validation Error", errorMeta);
 
     return res.status(400).json({
       success: false,
@@ -79,11 +63,10 @@ module.exports = (err, req, res, next) => {
 
   // Database errors
   if (err.code && (err.code.includes("ER_") || err.errno)) {
-    logger.error(`Database Error: ${err.message}`, {
+    logger.error("Database Error", {
       ...errorMeta,
       code: err.code,
       errno: err.errno,
-      sqlMessage: err.sqlMessage,
     });
 
     // Don't expose database details to client
@@ -99,7 +82,7 @@ module.exports = (err, req, res, next) => {
     const statusCode = err.statusCode || 500;
     const logLevel = statusCode >= 500 ? "error" : "warn";
 
-    logger[logLevel](`Application Error: ${err.message}`, {
+    logger[logLevel]("Application Error", {
       ...errorMeta,
       statusCode,
     });
@@ -115,7 +98,7 @@ module.exports = (err, req, res, next) => {
   // Keep validation/not-found/conflict responses from becoming 500s.
   const message = err.message || "";
   if (/not found/i.test(message)) {
-    logger.warn(`Not Found Error: ${message}`, errorMeta);
+    logger.warn("Not Found Error", errorMeta);
     return res.status(404).json({
       success: false,
       message,
@@ -124,7 +107,7 @@ module.exports = (err, req, res, next) => {
   }
 
   if (/already exists|already registered|duplicate/i.test(message)) {
-    logger.warn(`Conflict Error: ${message}`, errorMeta);
+    logger.warn("Conflict Error", errorMeta);
     return res.status(409).json({
       success: false,
       message,
@@ -133,7 +116,7 @@ module.exports = (err, req, res, next) => {
   }
 
   if (/required|invalid|valid|unsupported|file upload failed|must be|too low|minimum|maximum|password|weak|mismatch|match/i.test(message)) {
-    logger.warn(`Bad Request Error: ${message}`, errorMeta);
+    logger.warn("Bad Request Error", errorMeta);
     return res.status(400).json({
       success: false,
       message,
@@ -142,7 +125,7 @@ module.exports = (err, req, res, next) => {
   }
 
   // Generic/unexpected errors
-  logger.error(`Unhandled Error: ${err.message}`, errorMeta);
+  logger.error("Unhandled Error", errorMeta);
 
   return res.status(500).json({
     success: false,

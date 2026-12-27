@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { showSubmittedData } from "@admin/lib/show-submitted-data";
 import { Alert, AlertDescription, AlertTitle } from "@admin/components/ui/alert";
 import { Input } from "@admin/components/ui/input";
 import { Label } from "@admin/components/ui/label";
@@ -31,7 +30,7 @@ export function PatientsDeleteDialog({
     try {
       await deletePatient(currentRow.id).unwrap();
       onOpenChange(false);
-      showSubmittedData(currentRow, "The following patient record has been deleted:");
+      toast.success("Patient record deleted.");
       setValue("");
     } catch (err) {
       toast.error(normalizeApiError(err).message);

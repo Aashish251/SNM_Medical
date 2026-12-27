@@ -1,4 +1,4 @@
-import { NavLink } from "@shared/types/NavLinksType";
+import type { NavLink } from "@shared/types/NavLinksType";
 import {
   SNM_ADMIN_USERTYPE,
   SNM_MS_USERTYPE,
@@ -10,9 +10,6 @@ import {
   SNM_NAV_CONTACT_LABEL,
   SNM_NAV_MS_UPDATE_PROFILE_LINK,
   SNM_NAV_MS_UPDATE_PROFILE_LABEL,
-  SNM_NAV_MS_MASTER_SEARCH_LABEL,
-  SNM_NAV_MS_MASTER_SEARCH_LINK,
-  SNM_NAV_MS_DUTY_CHART_LABEL,
   SNM_NAV_MS_DUTY_CHART_LINK,
   SNM_NAV_MS_DAILY_REPORT_LABEL,
   SNM_NAV_MS_DAILY_REPORT_LINK,
@@ -35,7 +32,7 @@ import {
   SNM_NAV_ADMIN_PROFILE_LINK,
 } from "@shared/constants";
 
-export const publicNav: NavLink[] = [
+export const publicNav = [
   {
     href: SNM_NAV_HOME_LINK,
     text: SNM_NAV_HOME_LABEL,
@@ -46,7 +43,7 @@ export const publicNav: NavLink[] = [
     text: SNM_NAV_CONTACT_LABEL,
     type: SNM_PUBLIC_USERTYPE,
   },
-];
+] satisfies NavLink[];
 
 export const reportsNav: NavLink = {
   text: SNM_NAV_MS_REPORT_LABEL,

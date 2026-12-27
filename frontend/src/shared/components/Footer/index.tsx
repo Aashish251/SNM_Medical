@@ -1,3 +1,4 @@
+import { useWebsiteContent } from "@entities/website-content/api";
 // components/Footer.tsx
 import React from "react";
 import { motion } from "framer-motion";
@@ -12,17 +13,15 @@ import {
   SNM_ADMIN_USERTYPE,
   SNM_MS_USERTYPE,
   SNM_NAV_PATIENT_REGISTRATION_LABEL,
-  SNM_SITE_ADDRESS,
-  SNM_SITE_EMAIL,
   SNM_SITE_LOGO_DESCRIPTION,
   SNM_SITE_LOGO_TITLE,
   SNM_SITE_META_TITLE,
-  SNM_SITE_PHONE,
 } from "@shared/constants";
 import { services, SNMSocialMedia } from "@shared/config/common";
 import { useAppSelector } from "@app/store/hooks";
 
 const Footer: React.FC = () => {
+  const { contact } = useWebsiteContent();
   const { isSignedIn, userType } = useAppSelector((state) => state.auth);
 
   const visibleServices = services.filter((s) => {
@@ -142,12 +141,12 @@ const Footer: React.FC = () => {
               Contact Us
             </h5>
 
-            <address className="not-italic text-sm space-y-3 text-white/90">
+            <address className="not-italic break-words text-sm space-y-3 text-white/90">
               <div className="flex items-start gap-3">
                 <span className="mt-1 text-lg text-white/80">
                   <SlLocationPin />
                 </span>
-                <span className="text-sm">{SNM_SITE_ADDRESS}</span>
+                <span className="min-w-0 text-sm">{contact.address}</span>
               </div>
 
               <div className="flex items-start gap-3">
@@ -155,10 +154,10 @@ const Footer: React.FC = () => {
                   <FiPhone />
                 </span>
                 <Link
-                  to={`tel:${SNM_SITE_PHONE}`}
+                  to={`tel:${contact.phone}`}
                   className="text-sm hover:text-yellow-200 transition"
                 >
-                  {SNM_SITE_PHONE}
+                  {contact.phone}
                 </Link>
               </div>
 
@@ -167,10 +166,10 @@ const Footer: React.FC = () => {
                   <GoMail />
                 </span>
                 <Link
-                  to={`mailto:${SNM_SITE_EMAIL}`}
-                  className="text-sm hover:text-yellow-200 transition"
+                  to={`mailto:${contact.email}`}
+                  className="min-w-0 text-sm hover:text-yellow-200 transition"
                 >
-                  {SNM_SITE_EMAIL}
+                  {contact.email}
                 </Link>
               </div>
             </address>

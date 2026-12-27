@@ -385,14 +385,14 @@ describe("formValidation utilities", () => {
     const rule = validationRules.experienceYears();
     const validate = rule.validate as any;
 
-    it.each(["0", "0.5", "1", "2.5", "5.0", "12.3", "20.5", "50"])(
+    it.each(["0", "0.5", "1", "2.5", "5.0", "12.3", "20.5", "50", "50.1", "51", "12.34", "59.99", "60", "60.00", "0.01"])(
       "accepts %s years",
       (value) => expect(validate(value)).toBe(true)
     );
 
-    it.each(["-1", "50.1", "51", "12.34", "1..2", "abc"])(
+    it.each(["-1", "-0.01", "60.01", "61", "12.345", "1e1", "1..2", "abc"])(
       "rejects %s years",
-      (value) => expect(validate(value)).toContain("between 0 and 50")
+      (value) => expect(validate(value)).toContain("between 0 and 60")
     );
   });
 

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { Card, CardContent } from "@admin/components/ui/card";
+import { Card } from "@admin/components/ui/card";
 import { cn } from "@admin/lib/utils";
-import { TrendingUp, ArrowUpRight } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 
 export type DashboardStatCardProps = {
   label: string;

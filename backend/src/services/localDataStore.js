@@ -27,28 +27,39 @@ function mergeWithDefaults(data = {}) {
   };
 }
 
-async function ensureDataFile() {
-  await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-
+async function readSnapshot() {
+  let raw;
   try {
-    await fs.access(DATA_FILE);
-  } catch {
-    await fs.writeFile(DATA_FILE, JSON.stringify(cloneDefaults(), null, 2), "utf8");
+    raw = await fs.readFile(DATA_FILE, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return cloneDefaults();
+    throw error;
   }
+  const data = JSON.parse(raw);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid application data");
+  for (const [key, initial] of Object.entries(DEFAULT_DATA)) {
+    if (!(key in data)) continue;
+    const value = data[key];
+    if (!value || typeof value !== "object" || Array.isArray(value) !== Array.isArray(initial)) {
+      throw new Error("Invalid collection: " + key);
+    }
+  }
+  return mergeWithDefaults(data);
 }
 
-async function readData() {
-  await ensureDataFile();
-  const raw = await fs.readFile(DATA_FILE, "utf8");
-  return mergeWithDefaults(raw ? JSON.parse(raw) : {});
+function readData() {
+  const read = writeQueue.then(readSnapshot, readSnapshot);
+  writeQueue = read.catch(() => undefined);
+  return read;
 }
 
 async function updateData(mutator) {
   writeQueue = writeQueue.catch(() => undefined).then(async () => {
-    const current = await readData();
+    const current = await readSnapshot();
     const draft = mergeWithDefaults(current);
     await mutator(draft);
     const finalData = mergeWithDefaults(draft);
+    await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
     await fs.writeFile(DATA_FILE, JSON.stringify(finalData, null, 2), "utf8");
     return finalData;
   });

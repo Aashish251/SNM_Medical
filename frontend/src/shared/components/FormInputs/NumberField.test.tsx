@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NumberField } from "./NumberField";
 import { useForm } from "react-hook-form";
@@ -39,11 +39,11 @@ describe("NumberField component", () => {
         allowDecimal
         maxWholeDigits={2}
         maxDecimals={1}
-        error={{ message: "Enter experience between 0 and 50 years, with up to one decimal place" }}
+        error={{ message: "Enter experience between 0 and 60 years, with up to two decimal places" }}
       />
     );
     expect(
-      screen.getByText("Enter experience between 0 and 50 years, with up to one decimal place")
+      screen.getByText("Enter experience between 0 and 60 years, with up to two decimal places")
     ).toBeDefined();
   });
 

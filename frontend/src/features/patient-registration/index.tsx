@@ -204,7 +204,7 @@ export default function PatientRegistration() {
                 <Label className="text-sm font-medium text-gray-700">
                   Gender <RequiredMark />
                 </Label>
-                <div className="flex items-center gap-6 pt-1.5 h-10">
+                <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2 pt-1.5">
                   {genderOptions.map((opt) => (
                     <label
                       key={opt.id}

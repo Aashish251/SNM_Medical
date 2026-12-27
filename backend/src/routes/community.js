@@ -1,3 +1,5 @@
+const authenticateToken = require('../middlewares/auth');
+const { isAdmin } = require('../middlewares/role');
 const express = require("express");
 const communityController = require("../controllers/communityController");
 
@@ -32,6 +34,7 @@ router.get("/blood-drives/:id",
 );
 
 router.post("/blood-drives",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Community']
      #swagger.summary = 'Create blood drive'
      #swagger.description = 'Create a new blood donation drive.'
@@ -44,7 +47,7 @@ router.post("/blood-drives",
      #swagger.responses[400] = { description: 'Invalid blood drive data' }
      #swagger.responses[500] = { description: 'Failed to save blood drive' }
   */
-  communityController.createBloodDrive
+  authenticateToken, isAdmin, communityController.createBloodDrive
 );
 
 router.post("/blood-drives/:id/eligibility-check",
@@ -115,6 +118,7 @@ router.get("/health-drives/:id",
 );
 
 router.post("/health-drives",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Community']
      #swagger.summary = 'Create health drive'
      #swagger.description = 'Create a new health drive or medical camp.'
@@ -127,7 +131,7 @@ router.post("/health-drives",
      #swagger.responses[400] = { description: 'Invalid health drive data' }
      #swagger.responses[500] = { description: 'Failed to save health drive' }
   */
-  communityController.createHealthDrive
+  authenticateToken, isAdmin, communityController.createHealthDrive
 );
 
 module.exports = router;

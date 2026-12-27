@@ -1,5 +1,7 @@
 const { readData, updateData, getNextArrayId } = require("./localDataStore");
 const { promisePool } = require("../config/database");
+const { getPublishedSamagamTitle } = require("./websiteContent");
+const { ConflictError } = require("../utils/errorHandler");
 
 function ensureRequired(value, label) {
   if (!value && value !== 0) {
@@ -9,12 +11,10 @@ function ensureRequired(value, label) {
 
 function normalizeChartPayload(payload = {}) {
   const chart = {
-    title: payload.title,
     department: payload.department,
     date: payload.date,
   };
 
-  ensureRequired(chart.title, "Samagam title");
   ensureRequired(chart.department, "Department");
   ensureRequired(chart.date, "Date");
 
@@ -25,8 +25,16 @@ function normalizeChartPayload(payload = {}) {
   return chart;
 }
 
+async function newChartDetails(payload) {
+  const details = normalizeChartPayload(payload);
+  const title = await getPublishedSamagamTitle();
+  if (!title) throw new ConflictError("Publish a current Samagam in Website Content before adding a duty chart.");
+  return { ...details, title };
+}
+
 function normalizeEntryPayload(payload = {}) {
   const entry = {
+    regId: payload.regId != null && !Number.isNaN(Number(payload.regId)) ? Number(payload.regId) : null,
     name: payload.name,
     contact: payload.contact,
     shift: payload.shift,
@@ -46,6 +54,7 @@ function summarizeEntry(entry, chart) {
     id: `${chart.id}_${entry.id}`,
     chartId: chart.id,
     entryId: entry.id,
+    regId: entry.regId != null && !Number.isNaN(Number(entry.regId)) ? Number(entry.regId) : null,
     title: chart.title,
     department: chart.department,
     date: chart.date,
@@ -72,71 +81,66 @@ function summarizeChart(chart) {
   };
 }
 
-async function getApprovedUsersMap() {
-  try {
-    const [approvedRows] = await promisePool.execute(
-      `SELECT mobile_no, full_name FROM registration_tbl WHERE is_deleted = 0 AND (is_approved = 1 OR is_approved = '1')`
-    );
-    const approvedContacts = new Set(
-      approvedRows.map((r) => String(r.mobile_no || "").replace(/\D/g, "").slice(-10)).filter(Boolean)
-    );
-    const approvedNames = new Set(
-      approvedRows.map((r) => String(r.full_name || "").trim().toLowerCase()).filter(Boolean)
-    );
-    return { approvedContacts, approvedNames };
-  } catch (err) {
-    return null;
-  }
+async function getApprovedUsersMap(entries) {
+  const ids = [...new Set(entries.map(entry => Number(entry.regId)).filter(id => Number.isSafeInteger(id) && id > 0))];
+  if (!entries.length) return { approvedRegIds: new Set(), approvedContacts: new Set() };
+  const allHaveIds = entries.every(entry => Number.isSafeInteger(Number(entry.regId)) && Number(entry.regId) > 0);
+  const filter = allHaveIds ? ` AND reg_id IN (${ids.map(() => "?").join(",")})` : "";
+  const [approvedRows] = await promisePool.execute(
+    `SELECT reg_id, mobile_no FROM registration_tbl WHERE is_deleted = 0 AND (is_approved = 1 OR is_approved = '1')${filter}`, allHaveIds ? ids : []
+  );
+  const approvedRegIds = new Set(
+    approvedRows.map((r) => Number(r.reg_id)).filter((id) => !Number.isNaN(id))
+  );
+  const approvedContacts = new Set(
+    approvedRows.map((r) => String(r.mobile_no || "").replace(/\D/g, "").slice(-10)).filter(Boolean)
+  );
+  return { approvedRegIds, approvedContacts };
 }
 
 async function filterApprovedEntries(entries = []) {
   if (!entries || entries.length === 0) return [];
-  const approvedMap = await getApprovedUsersMap();
-  if (!approvedMap) return entries;
+  const { approvedRegIds, approvedContacts } = await getApprovedUsersMap(entries);
 
-  const { approvedContacts, approvedNames } = approvedMap;
   return entries.filter((entry) => {
+    if (entry.regId != null && !Number.isNaN(Number(entry.regId))) {
+      return approvedRegIds.has(Number(entry.regId));
+    }
     const contact = String(entry.contact || "").replace(/\D/g, "").slice(-10);
-    const name = String(entry.name || "").trim().toLowerCase();
-    return (contact && approvedContacts.has(contact)) || (name && approvedNames.has(name));
+    return Boolean(contact && approvedContacts.has(contact));
   });
 }
 
-async function validateStaffApproval(name, contact) {
-  try {
+async function validateStaffApproval(regId, contact, name) {
+  let query = `SELECT reg_id, full_name, mobile_no, is_approved, is_deleted FROM registration_tbl WHERE is_deleted = 0`;
+  const params = [];
+
+  if (regId != null && !Number.isNaN(Number(regId))) {
+    query += ` AND reg_id = ?`;
+    params.push(Number(regId));
+  } else {
     const cleanContact = String(contact || "").replace(/\D/g, "").slice(-10);
-    const cleanName = String(name || "").trim();
-
-    let query = `SELECT reg_id, full_name, mobile_no, is_approved, is_deleted FROM registration_tbl WHERE is_deleted = 0`;
-    const params = [];
-
-    if (cleanContact && cleanName) {
-      query += ` AND (RIGHT(REPLACE(mobile_no, ' ', ''), 10) = ? OR full_name = ?)`;
-      params.push(cleanContact, cleanName);
-    } else if (cleanContact) {
+    if (cleanContact) {
       query += ` AND RIGHT(REPLACE(mobile_no, ' ', ''), 10) = ?`;
       params.push(cleanContact);
-    } else if (cleanName) {
-      query += ` AND full_name = ?`;
-      params.push(cleanName);
-    }
-
-    query += ` LIMIT 1`;
-
-    const [rows] = await promisePool.execute(query, params);
-    if (rows && rows.length > 0) {
-      const u = rows[0];
-      const isApproved = u.is_approved === 1 || u.is_approved === "1";
-      if (!isApproved) {
-        throw new Error(`Staff member "${name}" is not approved yet. Only approved users can be assigned duties.`);
-      }
     } else {
-      throw new Error(`Staff member "${name}" is not registered or approved. Only approved users can be assigned duties.`);
+      throw new Error(`Registration ID or contact number is required to verify approval for "${name}".`);
     }
-  } catch (err) {
-    if (err.message && err.message.includes("Only approved users")) {
-      throw err;
+  }
+
+  query += ` LIMIT 2`;
+
+  const [rows] = await promisePool.execute(query, params);
+  if (rows?.length > 1) throw new Error("A registration ID is required for an ambiguous staff contact.");
+  if (rows && rows.length > 0) {
+    const u = rows[0];
+    const isApproved = u.is_approved === 1 || u.is_approved === "1";
+    if (!isApproved) {
+      throw new Error(`Staff member "${name || u.full_name}" is not approved yet. Only approved users can be assigned duties.`);
     }
+    return { regId: u.reg_id, name: u.full_name, contact: String(u.mobile_no || "").replace(/\D/g, "").slice(-10) };
+  } else {
+    throw new Error(`Staff member "${name}" is not registered or approved. Only approved users can be assigned duties.`);
   }
 }
 
@@ -148,18 +152,18 @@ exports.listCharts = async ({ department, year } = {}) => {
     .filter((chart) => !year || String(chart.year) === String(year))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
-  const approvedMap = await getApprovedUsersMap();
-  if (approvedMap) {
-    const { approvedContacts, approvedNames } = approvedMap;
-    charts = charts.map((chart) => {
-      const filteredEntries = chart.entries.filter((entry) => {
-        const contact = String(entry.contact || "").replace(/\D/g, "").slice(-10);
-        const name = String(entry.name || "").trim().toLowerCase();
-        return (contact && approvedContacts.has(contact)) || (name && approvedNames.has(name));
-      });
-      return { ...chart, entries: filteredEntries };
+  const { approvedRegIds, approvedContacts } = await getApprovedUsersMap(charts.flatMap(chart => chart.entries));
+
+  charts = charts.map((chart) => {
+    const filteredEntries = chart.entries.filter((entry) => {
+      if (entry.regId != null && !Number.isNaN(Number(entry.regId))) {
+        return approvedRegIds.has(Number(entry.regId));
+      }
+      const contact = String(entry.contact || "").replace(/\D/g, "").slice(-10);
+      return Boolean(contact && approvedContacts.has(contact));
     });
-  }
+    return { ...chart, entries: filteredEntries };
+  });
 
   return charts.map(summarizeChart);
 };
@@ -238,7 +242,7 @@ exports.getChartByDepartmentYear = async (department, year) => {
 
 // New: Create a chart without entries
 exports.createChart = async (payload) => {
-  const chartInput = normalizeChartPayload(payload);
+  const chartInput = await newChartDetails(payload);
   const timestamp = new Date().toISOString();
   let createdChart;
 
@@ -273,7 +277,6 @@ exports.updateChart = async (chartId, payload) => {
       throw new Error("Duty chart not found");
     }
 
-    chart.title = updates.title;
     chart.department = updates.department;
     chart.date = updates.date;
     chart.year = new Date(updates.date).getFullYear();
@@ -303,9 +306,9 @@ exports.deleteChart = async (chartId) => {
 };
 
 exports.createEntry = async (payload) => {
-  const chartInput = normalizeChartPayload(payload);
+  const chartInput = await newChartDetails(payload);
   const entryInput = normalizeEntryPayload(payload);
-  await validateStaffApproval(entryInput.name, entryInput.contact);
+  Object.assign(entryInput, await validateStaffApproval(entryInput.regId, entryInput.contact, entryInput.name));
   const timestamp = new Date().toISOString();
   let responsePayload;
 
@@ -354,7 +357,7 @@ exports.createEntry = async (payload) => {
 
 exports.updateEntry = async (chartId, entryId, payload) => {
   const updates = normalizeEntryPayload(payload);
-  await validateStaffApproval(updates.name, updates.contact);
+  Object.assign(updates, await validateStaffApproval(updates.regId, updates.contact, updates.name));
   let updatedEntry = null;
 
   await updateData(async (data) => {
@@ -368,6 +371,7 @@ exports.updateEntry = async (chartId, entryId, payload) => {
       throw new Error("Duty chart entry not found");
     }
 
+    entry.regId = updates.regId;
     entry.name = updates.name;
     entry.contact = updates.contact;
     entry.shift = updates.shift;
@@ -418,7 +422,11 @@ exports.exportChart = async (chartId) => {
     entry.shift,
   ]);
 
-  const escapeValue = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const escapeValue = (value) => {
+    const text = String(value ?? "");
+    const safe = typeof value === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(text) ? "'" + text : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const csv = [header, ...rows].map((row) => row.map(escapeValue).join(",")).join("\n");
 
   return {
@@ -460,6 +468,10 @@ exports.getDutyStaff = async (search = "", department = "") => {
     params.push(`%${search.trim()}%`);
   }
 
+  if (/^\d+$/.test(String(department).trim())) {
+    query += " AND department_id = ?";
+    params.push(Number(department));
+  }
   query += ` ORDER BY full_name ASC`;
 
   const [rows] = await promisePool.execute(query, params);
@@ -487,6 +499,7 @@ exports.getDutyStaff = async (search = "", department = "") => {
     const deptName = deptId ? deptMap.get(deptId) || "" : "";
     return {
       id: r.reg_id,
+      regId: r.reg_id,
       label: r.full_name,
       value: r.full_name,
       contact: r.mobile_no || "",

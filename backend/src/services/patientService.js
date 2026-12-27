@@ -1,5 +1,5 @@
 const { promisePool } = require("../config/database");
-const { validators } = require("../utils/validators");
+const { validators, normalizePhone } = require("../utils/validators");
 const {
   BadRequestError,
   ConflictError,
@@ -25,7 +25,7 @@ const PATIENT_SELECT = `
 `;
 
 function ensureRequired(value, label) {
-  if (value === undefined || value === null || value === "") {
+  if (typeof value !== "string" || !value.trim()) {
     throw new BadRequestError(`${label} is required`);
   }
 }
@@ -83,7 +83,7 @@ function normalizePayload(payload = {}) {
     guardianName: String(guardianName).trim(),
     age,
     gender: normalizedGender,
-    mobileNumber: String(mobileNumber).trim(),
+    mobileNumber: normalizePhone(mobileNumber),
     email,
     address: String(payload.address).trim(),
     disease: String(disease).trim(),

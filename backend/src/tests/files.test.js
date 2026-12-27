@@ -1,10 +1,9 @@
 const request = require('supertest');
 const express = require('express');
-const jwt = require('jsonwebtoken');
+const { issueSession } = require('../services/session');
 const path = require('path');
 const fs = require('fs');
 const filesRoute = require('../routes/files');
-const jwtConfig = require('../config/jwt');
 const { promisePool } = require('../config/database');
 
 const app = express();
@@ -20,27 +19,29 @@ jest.mock('../config/database', () => ({
 const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
 
 describe('GET /api/files/view', () => {
+  let documents;
   let adminToken, userToken;
 
+  const accounts = [
+    { reg_id: 1, user_type: 'admin', login_id: 'admin1', password: 'fixture-one' },
+    { reg_id: 10, user_type: 'ms', login_id: 'staff1', password: 'fixture-two' },
+  ];
   beforeAll(() => {
     // Make sure uploads root exists during tests
     if (!fs.existsSync(UPLOADS_ROOT)) {
       fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
     }
 
-    adminToken = jwt.sign(
-      { userId: 1, userType: 'admin', loginId: 'admin1' },
-      jwtConfig.secret || process.env.JWT_SECRET || 'test_secret'
-    );
-
-    userToken = jwt.sign(
-      { userId: 10, userType: 'medical_staff', loginId: 'staff1' },
-      jwtConfig.secret || process.env.JWT_SECRET || 'test_secret'
-    );
+    [adminToken, userToken] = accounts.map(account => issueSession(account));
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    promisePool.execute.mockReset();
+    promisePool.execute.mockImplementation(async (sql, [id]) => {
+      if (sql.startsWith('SELECT reg_id,')) return [accounts.filter(row => row.reg_id === id)];
+      return [documents];
+    });
+    documents = [];
   });
 
   it('should return 401 if no auth header is provided', async () => {
@@ -57,7 +58,7 @@ describe('GET /api/files/view', () => {
   });
 
   it('should allow admin to request any user\'s document', async () => {
-    promisePool.execute.mockResolvedValueOnce([[{ certificate_doc_path: '/uploads/cert11.pdf' }]]);
+    documents = [{ certificate_doc_path: '/uploads/cert11.pdf' }];
 
     const res = await request(app)
       .get('/api/files/view?regId=11')
@@ -73,7 +74,7 @@ describe('GET /api/files/view', () => {
 
   it('should prevent path traversal attacks', async () => {
     // Malicious path in DB
-    promisePool.execute.mockResolvedValueOnce([[{ certificate_doc_path: '/uploads/../../../etc/passwd' }]]);
+    documents = [{ certificate_doc_path: '/uploads/../../../etc/passwd' }];
 
     const res = await request(app)
       .get('/api/files/view?regId=10')
@@ -84,7 +85,7 @@ describe('GET /api/files/view', () => {
   });
 
   it('should return 200 with notice PDF and missing header when file is missing from disk', async () => {
-    promisePool.execute.mockResolvedValueOnce([[{ certificate_doc_path: '/uploads/doesnotexist.pdf' }]]);
+    documents = [{ certificate_doc_path: '/uploads/doesnotexist.pdf' }];
 
     const res = await request(app)
       .get('/api/files/view?regId=10')
@@ -101,7 +102,7 @@ describe('GET /api/files/view', () => {
     const testFilePath = path.join(UPLOADS_ROOT, 'test_cert.pdf');
     fs.writeFileSync(testFilePath, 'dummy pdf content');
 
-    promisePool.execute.mockResolvedValueOnce([[{ certificate_doc_path: '/uploads/test_cert.pdf' }]]);
+    documents = [{ certificate_doc_path: '/uploads/test_cert.pdf' }];
 
     const res = await request(app)
       .get('/api/files/view?regId=10')

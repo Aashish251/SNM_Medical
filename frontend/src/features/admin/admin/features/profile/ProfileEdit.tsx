@@ -29,18 +29,18 @@ import {
 } from "@features/update-profile/services";
 import {
   useGetRegistrationDropdownDataQuery,
-  useLazyGetCitiesByStateQuery,
+  useGetCitiesByStateQuery,
 } from "@shared/services/commonApi";
 import { createUpdateProfileFormData } from "@entities/registration";
 import { FileUploadField } from "@shared/components/FormInputs";
-import { openDocumentView } from "@shared/utils/documentHelper";
+import { SavedCertificatePreview } from "./SavedCertificatePreview";
 import { calculateAge } from "@shared/lib/utils";
 import { DUMMY } from "@shared/config/common";
 import { normalizeApiError } from "@shared/api/errors";
 import { ROUTE_ADMIN_PROFILE } from "@admin/constants/routePaths";
 import { validationRules, trimFormValues } from "@shared/lib/formValidation";
 import toast from "react-hot-toast";
-import type { FormValues, CityItem } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import {
   ArrowLeft,
   Camera,
@@ -61,7 +61,7 @@ import {
 function avatarUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  return `${import.meta.env.VITE_API_BASE_URL}${path}`;
+  return `${import.meta.env.VITE_API_BASE_URL || ""}${path}`;
 }
 
 type ProfileOption = {
@@ -82,8 +82,8 @@ function getOptionId(opt: unknown): string {
   const o = opt as Record<string, unknown>;
   const raw =
     o.id ??
-    o.state_id ??
     o.city_id ??
+    o.state_id ??
     o.department_id ??
     o.qualification_id ??
     o.available_day_id ??
@@ -94,7 +94,7 @@ function getOptionId(opt: unknown): string {
 function resolveOptionId(
   value: unknown,
   label: unknown,
-  options: ProfileOption[],
+  options: object[],
   labelKeys: string[]
 ): string {
   const rawValue =
@@ -117,11 +117,10 @@ function resolveOptionId(
   const normalizedLabel = String(label ?? "").trim().toLowerCase();
   if (normalizedLabel) {
     const matchingLabel = options.find((option) =>
-      labelKeys.some(
-        (key) =>
-          typeof (option as any)[key] === "string" &&
-          ((option as any)[key] as string).trim().toLowerCase() === normalizedLabel
-      )
+      labelKeys.some((key) => {
+        const text = (option as Record<string, unknown>)[key];
+        return typeof text === "string" && text.trim().toLowerCase() === normalizedLabel;
+      })
     );
     if (matchingLabel) return getOptionId(matchingLabel);
   }
@@ -154,6 +153,12 @@ function resolveUserType(value: unknown): "admin" | "ms" {
 /* ------------------------------------------------------------------ */
 /*  FormField wrapper                                                 */
 /* ------------------------------------------------------------------ */
+
+// Ignore the empty change Radix emits while registering native form options.
+// All choices offered in this form have non-empty values.
+function ProfileSelect({ onValueChange, ...props }: React.ComponentProps<typeof Select>) {
+  return <Select {...props} onValueChange={(value) => { if (value) onValueChange?.(value); }} />;
+}
 
 function FormField({
   label,
@@ -202,19 +207,23 @@ function EditSkeleton() {
 /* ------------------------------------------------------------------ */
 
 export function ProfileEdit() {
-  const navigate = useNavigate();
   const { state } = useLocation();
   const { userDetails } = useAppSelector((state) => state.auth);
   const [searchParams] = useSearchParams();
-  const userIdFromLocation = state?.userId ?? searchParams.get("userId");
+  const userIdFromLocation = searchParams.get("userId") ?? state?.userId;
+  const userId = String(userIdFromLocation ?? userDetails?.id ?? "");
+  return <ProfileEditForm key={userId} userId={userId} />;
+}
+
+function ProfileEditForm({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const { userDetails } = useAppSelector((state) => state.auth);
   const handleBackToProfile = () => {
     navigate(
       ROUTE_ADMIN_PROFILE,
-      userIdFromLocation ? { state: { userId: userIdFromLocation } } : undefined
+      { state: { userId } }
     );
   };
-  const defaultUserId = userDetails?.id;
-  const userId = userIdFromLocation ? String(userIdFromLocation) : defaultUserId;
 
   /* --- APIs -------------------------------------------------------- */
   const {
@@ -225,14 +234,12 @@ export function ProfileEdit() {
     isError: profileError,
   } = useGetUserDetailsQueryQuery(Number(userId), {
     skip: !userId || userId === "0",
-    refetchOnMountOrArgChange: 30,
+    refetchOnMountOrArgChange: true,
   });
 
   const { data: dropdownData, isLoading: dropdownLoading } =
     useGetRegistrationDropdownDataQuery();
 
-  const [triggerGetCities, { isLoading: citiesLoading }] =
-    useLazyGetCitiesByStateQuery();
 
   const [triggerUpdate] = useUpdateUserProfileMutation();
 
@@ -242,8 +249,9 @@ export function ProfileEdit() {
   const states = dropdowns?.states ?? [];
   const availableDays = dropdowns?.availableDays ?? [];
   const shiftTimes = dropdowns?.shiftTimes ?? [];
-  const profileData = profileResponse?.data as
+  const selectedProfile = profileResponse?.data as
     | (FormValues & {
+        joinedDate?: string;
         stateName?: string;
         cityName?: string;
         qualificationName?: string;
@@ -252,15 +260,6 @@ export function ProfileEdit() {
         shiftTime?: string;
       })
     | undefined;
-  // Also accept profile passed through navigation state as an initial hint
-  // (avoids blank flash when RTK cache has expired).
-  const passedProfile = state?.profile as typeof profileData;
-  const selectedProfile =
-    profileData ??
-    (passedProfile && String((passedProfile as any).id ?? userId) === String(userId)
-      ? passedProfile
-      : undefined);
-
   /* --- Initial & reactive form values ------------------------------- */
   const initialFormValues = useMemo<FormValues | undefined>(() => {
     if (!selectedProfile) return undefined;
@@ -294,7 +293,7 @@ export function ProfileEdit() {
       states,
       ["state_name", "name"]
     );
-    const ctId = String(selectedProfile.cityId ?? (selectedProfile as any).city_id ?? "");
+    const ctId = String(selectedProfile.cityId || (selectedProfile as any).city_id || "").replace(/^0$/, "");
     const dayId = resolveOptionId(
       selectedProfile.availableDayId ?? (selectedProfile as any).available_day_id,
       selectedProfile.availableDay ?? (selectedProfile as any).available_day,
@@ -335,29 +334,15 @@ export function ProfileEdit() {
   const form = useForm<FormValues>({
     mode: "onTouched",
     values: initialFormValues,
+    resetOptions: { keepDirtyValues: true },
   });
 
-  const { register, handleSubmit, watch, setValue, reset, formState } = form;
+  const { register, handleSubmit, watch, setValue, formState } = form;
   const { errors, isSubmitting } = formState;
 
-  const [cities, setCities] = useState<CityItem[]>([]);
-  const [existingProfilePic, setExistingProfilePic] = useState<string | undefined>();
-  const [existingCertificate, setExistingCertificate] = useState<string | undefined>();
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
   const [saveMessage, setSaveMessage] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync files / certificate when profile arrives
-  useEffect(() => {
-    if (!selectedProfile) return;
-
-    setExistingProfilePic(selectedProfile.profileImage ?? undefined);
-    setExistingCertificate(
-      typeof selectedProfile.certificate === "string"
-        ? selectedProfile.certificate
-        : undefined
-    );
-  }, [selectedProfile]);
 
   /* --- Dropdown label helpers (for SelectValue display) ------------- */
   const getTitleLabel = (val?: string) =>
@@ -420,38 +405,15 @@ export function ProfileEdit() {
     if (birthdate) setValue("age", calculateAge(birthdate));
   }, [birthdate, setValue]);
 
-  // Fetch cities when state changes
   const stateId = watch("stateId");
+  const cityQuery = useGetCitiesByStateQuery({ stateId: Number(stateId) }, { skip: !Number(stateId) });
+  const cities = cityQuery.currentData?.data?.cities ?? [];
+  const citiesLoading = cityQuery.isFetching;
   useEffect(() => {
-    const fetchCities = async (id: number) => {
-      try {
-        const result = await triggerGetCities({ stateId: id }).unwrap();
-        const loadedCities = result?.data?.cities || [];
-        setCities(loadedCities);
-        const currentCityId = String(selectedProfile?.cityId ?? (selectedProfile as any)?.city_id ?? "");
-        const targetCityId = watch("cityId") || currentCityId;
-        if (targetCityId && loadedCities.some((c) => getOptionId(c) === targetCityId)) {
-          setValue("cityId", targetCityId);
-        } else if (selectedProfile?.cityName || (selectedProfile as any)?.city_name) {
-          const cName = String((selectedProfile?.cityName || (selectedProfile as any)?.city_name || "")).trim().toLowerCase();
-          const matchingCity = loadedCities.find(
-            (city) =>
-              city.city_name?.trim().toLowerCase() === cName ||
-              (city as any).name?.trim().toLowerCase() === cName
-          );
-          if (matchingCity) setValue("cityId", getOptionId(matchingCity));
-        }
-      } catch {
-        setCities([]);
-      }
-    };
-    const id = Number(stateId);
-    if (id) {
-      void fetchCities(id);
-    } else {
-      setCities([]);
-    }
-  }, [stateId, triggerGetCities, selectedProfile, setValue]);
+    if (!cityQuery.currentData || !stateId || stateId !== initialFormValues?.stateId || form.getValues("cityId")) return;
+    const cityId = resolveOptionId("", selectedProfile?.cityName, cityQuery.currentData.data?.cities ?? [], ["city_name", "name"]);
+    if (cityId) setValue("cityId", cityId);
+  }, [cityQuery.currentData, stateId, initialFormValues, selectedProfile, form, setValue]);
 
   /* --- File upload ------------------------------------------------- */
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -480,11 +442,13 @@ export function ProfileEdit() {
   const displayName = selectedProfile?.fullName ?? (isEditingOwnProfile ? userDetails?.name : "") ?? "";
   const initials = displayName.slice(0, 2).toUpperCase();
   const avatarPath =
-    existingProfilePic ??
     selectedProfile?.profileImage ??
     (isEditingOwnProfile ? userDetails?.profilePic : undefined);
   const currentAvatar = previewUrl ?? avatarUrl(avatarPath);
 
+  const certificateFile: unknown = watch("certificate");
+  const hasSelectedCertificate = certificateFile instanceof File ||
+    (certificateFile instanceof FileList && certificateFile.length > 0);
   const isLoading = profileLoading || dropdownLoading;
 
   /* ---------------------------------------------------------------- */
@@ -528,7 +492,7 @@ export function ProfileEdit() {
         {/* ── Main content ───────────────────────────────────── */}
         {isLoading ? (
           <EditSkeleton />
-        ) : profileError && !selectedProfile ? (
+        ) : profileError || !selectedProfile ? (
           <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive">
             Could not load this user’s profile. Go back and try again.
           </div>
@@ -610,7 +574,7 @@ export function ProfileEdit() {
                             name="title"
                             rules={validationRules.required("Title")}
                             render={({ field }) => (
-                              <Select
+                              <ProfileSelect
                                 value={field.value || ""}
                                 onValueChange={field.onChange}
                               >
@@ -632,7 +596,7 @@ export function ProfileEdit() {
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
+                              </ProfileSelect>
                             )}
                           />
                         </FormField>
@@ -695,7 +659,7 @@ export function ProfileEdit() {
                                   : field.value || "";
 
                               return (
-                                <Select
+                                <ProfileSelect
                                   value={normalizedVal}
                                   onValueChange={field.onChange}
                                 >
@@ -717,85 +681,12 @@ export function ProfileEdit() {
                                         </SelectItem>
                                       )}
                                   </SelectContent>
-                                </Select>
+                                </ProfileSelect>
                               );
                             }}
                           />
                         </FormField>
 
-                        <FormField label="State" required error={errors.stateId?.message}>
-                          <Controller
-                            control={form.control}
-                            name="stateId"
-                            rules={validationRules.required("State")}
-                            render={({ field }) => (
-                              <Select
-                                value={field.value || ""}
-                                onValueChange={field.onChange}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="Select State">
-                                    {getStateLabel(field.value) || "Select State"}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {states.map((s, i) => {
-                                    const val = getOptionId(s) || String(i);
-                                    const label = s.state_name ?? (s as any).name ?? val;
-                                    return (
-                                      <SelectItem key={val} value={val}>
-                                        {label}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                  {field.value &&
-                                    !states.some((s) => getOptionId(s) === String(field.value)) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {selectedProfile?.stateName || (selectedProfile as any)?.state_name || String(field.value)}
-                                      </SelectItem>
-                                    )}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </FormField>
-
-                        <FormField label="City" required error={errors.cityId?.message}>
-                          <Controller
-                            control={form.control}
-                            name="cityId"
-                            rules={validationRules.required("City")}
-                            render={({ field }) => (
-                              <Select
-                                value={field.value || ""}
-                                onValueChange={field.onChange}
-                                disabled={citiesLoading}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder={citiesLoading ? "Loading…" : "Select City"}>
-                                    {getCityLabel(field.value) || (citiesLoading ? "Loading…" : "Select City")}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {cities.map((c, i) => {
-                                    const val = getOptionId(c) || String(i);
-                                    return (
-                                      <SelectItem key={val} value={val}>
-                                        {c.city_name ?? (c as any).name ?? val}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                  {field.value &&
-                                    !cities.some((c) => getOptionId(c) === String(field.value)) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {selectedProfile?.cityName || (selectedProfile as any)?.city_name || String(field.value)}
-                                      </SelectItem>
-                                    )}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </FormField>
                       </div>
                     </CardContent>
                   </Card>
@@ -817,7 +708,7 @@ export function ProfileEdit() {
                           name="userType"
                           rules={validationRules.required("Role")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || "ms"}
                               onValueChange={field.onChange}
                             >
@@ -830,7 +721,7 @@ export function ProfileEdit() {
                                 <SelectItem value="ms">Medical Sewadar</SelectItem>
                                 <SelectItem value="admin">Admin</SelectItem>
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -841,13 +732,13 @@ export function ProfileEdit() {
                           name="qualificationId"
                           rules={validationRules.required("Qualification")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Qualification">
-                                  {getQualificationLabel(field.value) || "Select Qualification"}
+                                  {getQualificationLabel(field.value) || field.value || "Select Qualification"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -867,7 +758,7 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -878,13 +769,13 @@ export function ProfileEdit() {
                           name="departmentId"
                           rules={validationRules.required("Department")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Department">
-                                  {getDepartmentLabel(field.value) || "Select Department"}
+                                  {getDepartmentLabel(field.value) || field.value || "Select Department"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -904,15 +795,20 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
 
                       <FormField label="Experience (Years)" required error={errors.experience?.message}>
                         <Input
-                          {...register("experience", validationRules.required("Experience"))}
+                          {...register("experience", {
+                            ...validationRules.required("Experience"),
+                            ...validationRules.experienceYears(),
+                          })}
                           type="number"
+                          min="0"
+                          max="60"
                           step="0.01"
                           placeholder="0.00"
                           aria-invalid={!!errors.experience}
@@ -938,13 +834,13 @@ export function ProfileEdit() {
                           control={form.control}
                           name="availableDayId"
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Available Days">
-                                  {getAvailableDayLabel(field.value) || "Select Available Days"}
+                                  {getAvailableDayLabel(field.value) || field.value || "Select Available Days"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -964,7 +860,7 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -974,13 +870,13 @@ export function ProfileEdit() {
                           control={form.control}
                           name="shiftTimeId"
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Preferred Shift Time">
-                                  {getShiftTimeLabel(field.value) || "Select Preferred Shift Time"}
+                                  {getShiftTimeLabel(field.value) || field.value || "Select Preferred Shift Time"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -1000,7 +896,7 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -1008,33 +904,21 @@ export function ProfileEdit() {
                       <div className="space-y-1.5">
                         <FileUploadField
                           label="Certificate"
-                          existingUrl={existingCertificate}
                           regId={userId}
                           accept=".jpg,.jpeg,.png,.pdf"
                           selectedFile={watch("certificate")}
                           register={register("certificate")}
                         />
-                        {(existingCertificate || (selectedProfile as any)?.certificate_doc_path) && userId && (
-                          <div className="flex items-center gap-2 pt-0.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-8 gap-1.5 text-xs text-[#0066FF] hover:text-blue-700 font-semibold"
-                              onClick={() => void openDocumentView(userId)}
-                            >
-                              <ExternalLink className="size-3.5" />
-                              View Certificate
-                            </Button>
-                          </div>
+                        {selectedProfile.certificate && !hasSelectedCertificate && (
+                          <SavedCertificatePreview userId={userId} />
                         )}
                       </div>
 
+                      <FormField label="Samagam Held In">
+                        <Input {...register("samagamHeldIn")} />
+                      </FormField>
                       <FormField label="Joined Date">
-                        <Input
-                          {...register("samagamHeldIn")}
-                          type="date"
-                        />
+                        <Input type="date" value={selectedProfile.joinedDate?.slice(0, 10) ?? ""} readOnly />
                       </FormField>
                     </div>
                   </CardContent>
@@ -1066,13 +950,13 @@ export function ProfileEdit() {
                             name="stateId"
                             rules={validationRules.required("State")}
                             render={({ field }) => (
-                              <Select
+                              <ProfileSelect
                                 value={field.value || ""}
-                                onValueChange={field.onChange}
+                                onValueChange={(next) => { if (next !== field.value) setValue("cityId", ""); field.onChange(next); }}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder="Select State">
-                                    {getStateLabel(field.value) || "Select State"}
+                                    {getStateLabel(field.value) || field.value || "Select State"}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1092,7 +976,7 @@ export function ProfileEdit() {
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
+                              </ProfileSelect>
                             )}
                           />
                         </FormField>
@@ -1103,14 +987,14 @@ export function ProfileEdit() {
                             name="cityId"
                             rules={validationRules.required("City")}
                             render={({ field }) => (
-                              <Select
+                              <ProfileSelect
                                 value={field.value || ""}
                                 onValueChange={field.onChange}
                                 disabled={citiesLoading}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder={citiesLoading ? "Loading…" : "Select City"}>
-                                    {getCityLabel(field.value) || (citiesLoading ? "Loading…" : "Select City")}
+                                    {getCityLabel(field.value) || field.value || (citiesLoading ? "Loading…" : "Select City")}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1129,7 +1013,7 @@ export function ProfileEdit() {
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
+                              </ProfileSelect>
                             )}
                           />
                         </FormField>
@@ -1163,6 +1047,7 @@ export function ProfileEdit() {
                     <Separator className="mb-4 -mt-1" />
 
                     <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
+                      <p className="text-sm text-muted-foreground sm:col-span-2">Leave recovery answers blank to keep the saved answers.</p>
                       <FormField label="Favorite Food" error={errors.favoriteFood?.message}>
                         <Input
                           {...register("favoriteFood", validationRules.noWhitespaceOnly("Favorite food"))}

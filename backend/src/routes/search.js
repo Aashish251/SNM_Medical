@@ -1,3 +1,4 @@
+const { isAdmin, isStaff } = require('../middlewares/role');
 const express = require('express');
 const router = express.Router();
 const authenticateToken = require('../middlewares/auth');
@@ -18,7 +19,7 @@ router.post('/master',
      #swagger.responses[403] = { description: 'Forbidden' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
-  authenticateToken, searchController.masterSearch
+  authenticateToken, isStaff, searchController.masterSearch
 );
 
 // Export grid data
@@ -38,7 +39,7 @@ router.post('/export',
      #swagger.responses[403] = { description: 'Forbidden' }
      #swagger.responses[500] = { description: 'Export failed' }
   */
-  authenticateToken, searchController.exportSearch
+  authenticateToken, isAdmin, searchController.exportSearch
 );
 
 // Approve user
@@ -59,7 +60,7 @@ router.post('/approve/:regId',
      #swagger.responses[403] = { description: 'Forbidden' }
      #swagger.responses[500] = { description: 'Approval failed' }
   */
-  authenticateToken, searchController.approveUser
+  authenticateToken, isAdmin, searchController.approveUser
 );
 
 // Update selected users
@@ -79,7 +80,7 @@ router.put('/update',
      #swagger.responses[403] = { description: 'Forbidden' }
      #swagger.responses[500] = { description: 'Update failed' }
   */
-  authenticateToken, searchController.updateSelected
+  authenticateToken, isAdmin, searchController.updateSelected
 );
 
 module.exports = router;

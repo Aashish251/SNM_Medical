@@ -2,13 +2,14 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
-const { testConnection } = require("./config/database");
+const { testConnection, promisePool } = require("./config/database");
 require("dotenv").config();
 const path = require("path");
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger-output.json');
 const errorMiddleware = require("./middlewares/error");
 const requestLogger = require("./middlewares/requestLogger");
+const createShutdown = require("./utils/shutdown");
 const logger = require("./utils/logger");
 const { getUploadRoot } = require("./utils/filePathHelper");
 
@@ -50,7 +51,7 @@ app.use(
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-    exposedHeaders: ["X-Session-Token"],
+    exposedHeaders: ["X-Session-Token", "X-Document-Status"],
   })
 );
 
@@ -60,23 +61,9 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 //  __dirname works automatically in CommonJS (no need for fileURLToPath)
 const uploadsPath = getUploadRoot();
 
-// ✅ Serve static files from /uploads folder FIRST (before middleware)
-// Legacy profile_img URLs should read from the current profile folder.
-app.use("/uploads/profile_img", express.static(path.join(uploadsPath, "profile")));
-
-// Add cache control headers and CORS for static files
-app.use("/uploads", (req, res, next) => {
-  // Allow cross-origin requests for files
-  res.header("Access-Control-Allow-Origin", process.env.FRONTEND_URL || "http://localhost:5173");
-  res.header("Access-Control-Allow-Credentials", "true");
-
-  // Set appropriate cache headers (30 days for versioned files)
-  res.header("Cache-Control", "public, max-age=2592000, immutable");
-  res.header("Pragma", "public");
-  res.header("Expires", new Date(Date.now() + 2592000000).toUTCString());
-
-  next();
-}, express.static(uploadsPath));
+// Only public profile images are served directly. Certificates use /api/files/view.
+app.use(["/uploads/profile", "/uploads/profile_img"], express.static(path.join(uploadsPath, "profile"), { index: false }));
+app.use("/uploads/website", express.static(path.join(uploadsPath, "website"), { index: false, immutable: true, maxAge: "1y" }));
 
 // Security middleware
 app.use(
@@ -98,7 +85,7 @@ app.use(
 
 // Logging (before routes)
 app.use(
-  morgan("combined", {
+  morgan(":method :status :response-time ms", {
     skip: function (req, res) {
       return res.statusCode < 400 && process.env.NODE_ENV === "production";
     },
@@ -125,7 +112,6 @@ app.use(requestLogger);
 
 // Main routes (file/form-data routes first, e.g. registration)
 try {
-  app.use("/api/registration", require("./routes/registration")); // includes file upload endpoints
   app.use("/api/dashboard", require("./routes/dashboard")); // includes profile update with file upload
   app.use("/api/files", require("./routes/files")); // safe authenticated file viewing and streaming
 
@@ -135,7 +121,8 @@ try {
   const AUTH_RATE_MAX = parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || 10;
 
   const authRateLimiter = (req, res, next) => {
-    const key = req.ip;
+    const group = req.baseUrl.startsWith('/api/registration') ? 'registration' : req.baseUrl.endsWith('/login') ? 'login' : 'recovery';
+    const key = group + ':' + req.ip;
     const now = Date.now();
     const entry = authRateLimitMap.get(key);
 
@@ -164,17 +151,20 @@ try {
     }
   }, 600000);
 
+  app.use(["/api/registration/register", "/api/registration/check-email", "/api/registration/check-availability", "/api/registration/upload-profile", "/api/registration/upload-certificate"], authRateLimiter);
+  app.use("/api/registration", require("./routes/registration"));
+
   // All other non-file routes
-  app.use("/api/auth", authRateLimiter, require("./routes/auth"));
+  app.use(["/api/auth/login", "/api/auth/forgot-password-validate", "/api/auth/reset-password"], authRateLimiter);
+  app.use("/api/auth", require("./routes/auth"));
   app.use("/api/user", require("./routes/user"));
   app.use("/api/search", require("./routes/search"));
   app.use("/api/community", require("./routes/community"));
+  app.use("/api/website-content", require("./routes/websiteContent"));
 
   // Load patients route with explicit error handling
   try {
     const patientsRouter = require("./routes/patients");
-    console.log("✅ /api/patients router loaded successfully");
-    console.log("   Registered routes:", patientsRouter.stack.filter(r => r.route).map(r => Object.keys(r.route.methods).join(',') + ' ' + r.route.path));
     app.use("/api/patients", patientsRouter);
   } catch (err) {
     console.error("❌ Failed to load /api/patients router:", err.message);
@@ -192,7 +182,7 @@ try {
   console.error("💥 Error loading routes:", error.message);
   console.error(error.stack);
   logger.error("Error loading routes", { error: error.message, stack: error.stack });
-  logger.error("Make sure all route files exist in the routes/ directory");
+  throw error;
 }
 
 // Health check endpoints
@@ -325,6 +315,10 @@ const startServer = async () => {
       console.log(`   • Swagger UI: http://localhost:${PORT}/api-docs`);
     });
 
+    const drain = createShutdown(server, promisePool, logger);
+    process.once("SIGTERM", drain);
+    process.once("SIGINT", drain);
+
     server.on("error", (err) => {
       if (err.code === "EADDRINUSE") {
         console.error(`\n❌ Port ${PORT} is already in use by another running process!`);
@@ -343,16 +337,5 @@ const startServer = async () => {
     process.exit(1);
   }
 };
-
-// Graceful shutdown
-process.on("SIGINT", () => {
-  console.log("\n Received SIGINT. Gracefully shutting down...");
-  process.exit(0);
-});
-
-process.on("SIGTERM", () => {
-  console.log("\nReceived SIGTERM. Gracefully shutting down...");
-  process.exit(0);
-});
 
 startServer();

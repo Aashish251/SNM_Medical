@@ -8,6 +8,18 @@ const { promisePool } = require("../config/database");
 const registrationService = require("../services/registration");
 
 describe("registration availability", () => {
+  it.each(["9123456789", "+919123456789", "919123456789", "09123456789"])(
+    "looks up the full national contact number for %s",
+    async (mobileNo) => {
+      promisePool.execute.mockResolvedValueOnce([[{ email_exists: 0, mobile_exists: 1 }]]);
+      const result = await registrationService.checkRegistrationAvailability({ mobileNo });
+      expect(promisePool.execute).toHaveBeenCalledWith(expect.any(String), [
+        "", "", "9123456789", "9123456789", "+919123456789", "919123456789", "09123456789",
+      ]);
+      expect(result).toEqual({ available: false, emailExists: false, mobileExists: true });
+    }
+  );
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -29,8 +41,8 @@ describe("registration availability", () => {
     });
 
     expect(promisePool.execute).toHaveBeenCalledWith(
-      expect.stringContaining("LOWER(TRIM(email)) = ?"),
-      ["person@example.com", "person@example.com", "9876543210", "9876543210"]
+      expect.stringContaining("AS email_exists"),
+      ["person@example.com", "person@example.com", "9876543210", "9876543210", "+919876543210", "919876543210", "09876543210"]
     );
   });
 
@@ -50,6 +62,36 @@ describe("registration availability", () => {
       available: true,
     });
   });
+});
+
+describe("registration lookup against stored values", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  let db;
+  beforeEach(() => {
+    db = new DatabaseSync(":memory:");
+    db.exec("CREATE TABLE registration_tbl (email TEXT, mobile_no TEXT, is_deleted INTEGER)");
+    promisePool.execute.mockImplementationOnce(async (sql, args) => [[db.prepare(sql).get(...args)]]);
+  });
+  afterEach(() => db.close());
+
+  it.each([
+    ["\tStaff@Example.test\r\n", "7000000000", 0, true, false],
+    ["other@example.test", "(+91) 91234-56789", 0, false, true],
+    ["staff@example.test", "09123456789", null, true, true],
+    ["staff@example.test", "9123456789", 1, false, false],
+    ["other@example.test", "+44 9123456789", 0, false, false],
+  ])("matches stored email %s, phone %s and deletion flag %s", async (email, phone, deleted, emailExists, mobileExists) => {
+    db.prepare("INSERT INTO registration_tbl VALUES (?, ?, ?)").run(email, phone, deleted);
+    await expect(registrationService.checkRegistrationAvailability({
+      email: "staff@example.test", mobileNo: "9123456789",
+    })).resolves.toEqual({ emailExists, mobileExists, available: !emailExists && !mobileExists });
+  });
+});
+
+it("rejects an incomplete database result instead of approving the details", async () => {
+  promisePool.execute.mockResolvedValueOnce([[{ email_exists: 0 }]]);
+  await expect(registrationService.checkRegistrationAvailability({ email: "staff@example.test" }))
+    .rejects.toThrow("Unable to verify registration details");
 });
 
 describe("validation of user data", () => {
@@ -94,6 +136,16 @@ describe("validation of user data", () => {
         success: true,
       })
     );
+  });
+
+  it("assigns the pending staff profile and operational defaults on the server", async () => {
+    promisePool.execute.mockResolvedValueOnce([[{ email_exists: 0, mobile_exists: 0 }]]).mockResolvedValueOnce([[{}]]);
+    await registrationService.createUser({ ...validData(), userType: "other", isAaproved: 1, isPresent: 1, passEntry: 1, sewaLocationId: 3 });
+    const params = promisePool.execute.mock.calls[1][1];
+    expect(params[2]).toBe("ms");
+    expect(params[3]).toMatch(/^ms_/);
+    expect(params.slice(20, 23)).toEqual([0, 0, 0]);
+    expect(params[33]).toBe(0);
   });
 
   it("rejects whitespace-only full name", () => {

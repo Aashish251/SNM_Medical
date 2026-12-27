@@ -32,7 +32,7 @@ exports.addUserRole = async (req, res) => {
     // For multiple users, use updateSelectedUsers which properly handles null values
     if (regIds.length > 1) {
       const userUpdates = regIds.map(id => ({
-        reg_id: parseInt(id, 10),
+        reg_id: id,
         is_present: isPresent !== null && isPresent !== undefined ? isPresent : undefined,
         pass_entry: passEntry !== null && passEntry !== undefined ? passEntry : undefined,
         is_deleted: isDeleted !== null && isDeleted !== undefined ? isDeleted : undefined,
@@ -63,7 +63,7 @@ exports.addUserRole = async (req, res) => {
     sendResponse(res, 200, true, data.message, data);
   } catch (error) {
     logger.error('Approve/update user role failed', { error: error.message, regId: req.body?.regId });
-    sendResponse(res, 500, false, 'Failed to update user role');
+    sendResponse(res, error.status || 500, false, error.status ? error.message : 'Failed to update user role');
   }
 };
 
@@ -73,19 +73,8 @@ exports.getUserProfile = async (req, res) => {
 
     const user = await userService.getUserProfile(regId);
 
-    // Return local file paths - frontend can access via /uploads endpoint
-    if (user?.profileImage) {
-      logger.debug('Profile image path', { regId, path: user.profileImage });
-    } else {
-      logger.debug('No profile image found', { regId });
-      user.profileImage = null;
-    }
-
-    if (user?.certificate) {
-      logger.debug('Certificate path', { regId, path: user.certificate });
-    } else {
-      user.certificate = null;
-    }
+    user.profileImage ||= null;
+    user.certificate ||= null;
 
     return res.status(200).json({
       success: true,
@@ -93,11 +82,11 @@ exports.getUserProfile = async (req, res) => {
     });
 
   } catch (error) {
-    logger.error('Fetch user profile failed', { regId: req.params?.regId, error: error.message });
-
-    return res.status(500).json({
+    const status = /not found/i.test(error.message) ? 404 : /invalid user id/i.test(error.message) ? 400 : 500;
+    logger.warn('Profile read failed', { status });
+    return res.status(status).json({
       success: false,
-      message: "Failed to fetch user profile",
+      message: status === 500 ? "Failed to fetch user profile" : error.message,
     });
   }
 };
@@ -113,16 +102,17 @@ exports.updateUserProfile = async (req, res) => {
       ...req.body,
     };
 
+    delete profileData.profileImage;
+    delete profileData.certificate;
+
     // Upload files to local storage if they exist
     try {
       if (req.files?.profilePic?.[0]) {
         profileData.profileImage = await uploadFileToLocal(req.files.profilePic[0], 'profile', regId);
-        logger.info(`Profile image uploaded for user ${regId}`, { path: profileData.profileImage });
       }
 
       if (req.files?.certificate?.[0]) {
         profileData.certificate = await uploadFileToLocal(req.files.certificate[0], 'certificates', regId);
-        logger.info(`Certificate uploaded for user ${regId}`, { path: profileData.certificate });
       }
     } catch (uploadError) {
       logger.error('File upload failed', { error: uploadError.message });
@@ -141,6 +131,6 @@ exports.updateUserProfile = async (req, res) => {
     ) {
       status = 400;
     }
-    sendResponse(res, status, false, error.message || 'Failed to update profile');
+    sendResponse(res, status, false, status === 500 ? 'Failed to update profile' : error.message);
   }
 };

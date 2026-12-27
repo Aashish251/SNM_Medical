@@ -1,4 +1,3 @@
-import React from "react";
 import { Header } from "@admin/components/layout/header";
 import { Main } from "@admin/components/layout/main";
 import { ProfileDropdown } from "@admin/components/profile-dropdown";
@@ -16,6 +15,7 @@ import {
   useGetDashboardStatsQuery,
   useGetRecentPatientsQuery,
   useGetBloodDrivesListQuery,
+  useGetHealthDriveCountQuery,
   type BloodDriveItem,
 } from "./services/dashboardApi";
 import { DashboardOverviewTab } from "./components/dashboard-overview-tab";
@@ -46,6 +46,7 @@ export function Dashboard() {
     isLoading: isDrivesLoading,
   } = useGetBloodDrivesListQuery();
 
+  const { data: healthDrives, isLoading: isHealthLoading } = useGetHealthDriveCountQuery();
   const summaryData = summaryRes?.data ?? null;
   const statsData = statsRes?.data ?? null;
   const recentPatientsData = patientsRes?.data?.items ?? null;
@@ -55,7 +56,7 @@ export function Dashboard() {
     ? rawBloodDrives
     : (rawBloodDrives as { items?: BloodDriveItem[] } | undefined)?.items ?? null;
 
-  const isLoading = (isAdmin && isSummaryLoading) || isStatsLoading;
+  const isLoading = (isAdmin && isSummaryLoading) || isStatsLoading || isPatientsLoading || isDrivesLoading || isHealthLoading;
 
   return (
     <>
@@ -93,6 +94,7 @@ export function Dashboard() {
 
           <TabsContent value="overview" className="space-y-6 focus-visible:outline-hidden">
             <DashboardOverviewTab
+              healthDrives={healthDrives}
               summary={summaryData}
               dashboardStats={statsData}
               recentPatients={recentPatientsData}

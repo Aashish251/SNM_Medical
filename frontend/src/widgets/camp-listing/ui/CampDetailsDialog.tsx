@@ -106,11 +106,10 @@ export function CampDetailsDialog({
 
   const actionLabel =
     camp.entryType === "walk-in" ? labels.walkInAction : labels.appointmentAction;
-  const city = camp.fullAddress.split(",").pop()?.trim() || "Location";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(90vw,1120px)] max-w-[1120px] max-h-[90vh] p-0 overflow-hidden">
+      <DialogContent className="w-[min(90vw,1120px)] max-w-[1120px] max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0">
         <div className="bg-to-right-theme-gradient px-6 py-5 text-white">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -134,8 +133,8 @@ export function CampDetailsDialog({
           </div>
         </div>
 
-        <div className="flex h-[calc(90vh-6.5rem)] flex-col bg-background">
-          <div className="overflow-y-auto px-6 py-6">
+        <div className="flex min-w-0 flex-col bg-background">
+          <div className="px-4 py-4 sm:px-6 sm:py-6">
             <div className="grid gap-6 lg:grid-cols-2">
               <DetailSection title="Overview">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -199,7 +198,7 @@ export function CampDetailsDialog({
             </DetailSection>
           </div>
 
-          <DialogFooter className="sticky bottom-0 z-20 border-t border-border/70 bg-background/95 px-6 py-4 backdrop-blur-sm">
+          <DialogFooter className="border-t border-border/70 bg-background/95 px-6 py-4 backdrop-blur-sm">
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Button
                 variant="link"

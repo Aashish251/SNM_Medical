@@ -1,3 +1,5 @@
+const authenticateToken = require('../middlewares/auth');
+const { isAdmin } = require('../middlewares/role');
 const express = require("express");
 const patientController = require("../controllers/patientController");
 
@@ -21,6 +23,7 @@ router.post("/",
 );
 
 router.get("/",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Patients']
      #swagger.summary = 'List patient registrations'
      #swagger.description = 'Retrieve all patient registrations sorted by newest registration date first.'
@@ -37,10 +40,11 @@ router.get("/",
      }
      #swagger.responses[500] = { description: 'Failed to fetch patient registrations' }
   */
-  patientController.listPatientRegistrations
+  authenticateToken, isAdmin, patientController.listPatientRegistrations
 );
 
 router.get("/:id",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Patients']
      #swagger.summary = 'Get patient registration by ID'
      #swagger.description = 'Retrieve one patient registration record by its numeric ID.'
@@ -55,7 +59,7 @@ router.get("/:id",
      #swagger.responses[404] = { description: 'Patient registration not found' }
      #swagger.responses[500] = { description: 'Failed to fetch patient registration' }
   */
-  patientController.getPatientRegistrationById
+  authenticateToken, isAdmin, patientController.getPatientRegistrationById
 );
 
 /**
@@ -112,10 +116,12 @@ router.get("/:id",
  */
 router.route("/:id")
   .put(
-    patientController.updatePatientRegistration
+    /* #swagger.security = [{ "bearerAuth": [] }] */
+    authenticateToken, isAdmin, patientController.updatePatientRegistration
   )
   .delete(
-    patientController.deletePatientRegistration
+    /* #swagger.security = [{ "bearerAuth": [] }] */
+    authenticateToken, isAdmin, patientController.deletePatientRegistration
   );
 
 module.exports = router;

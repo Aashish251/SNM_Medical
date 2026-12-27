@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { TextField, NumberField } from "@shared/components/FormInputs";
 import FormCard from "./FormCard";
 import SubmitCancel from "./SubmitCancel";
-import { SecurityQuestions } from "../type";
+import type { SecurityQuestions } from "../type";
 import {
   emailPattern,
   mobilePattern,
@@ -17,11 +17,10 @@ import { normalizeApiError } from "@shared/api/errors";
 import { validationRules } from "@shared/lib/formValidation";
 
 interface Props {
-  onSuccess: (data: SecurityQuestions) => void;
-  setUserRegIDObj: (userRegIdObj: { status?: string; regId?: number }) => void;
+  onSuccess: (resetToken: string) => void;
 }
 
-const SecurityForm: React.FC<Props> = ({ onSuccess, setUserRegIDObj }) => {
+const SecurityForm: React.FC<Props> = ({ onSuccess }) => {
   const {
     register,
     handleSubmit,
@@ -34,23 +33,14 @@ const SecurityForm: React.FC<Props> = ({ onSuccess, setUserRegIDObj }) => {
 
   const onSubmit = async (data: SecurityQuestions) => {
     try {
-      // 1️⃣ Show a loading toast (optional)
-      const loadingToast = toast.loading("Verifying your details...");
-
-      // 2️⃣ Await API call
       const response = await forgotPassword(data).unwrap();
 
       // 4️⃣ Show success or error message based on API reply
-      if (response?.data?.status === "PASS") {
+      if (response.success && response.data?.resetToken) {
         toast.success(
           response?.message || "You may now change or update your password."
         );
-        // console.log(response?.data?.reg_id);
-        setUserRegIDObj({
-          status: response?.data?.status,
-          regId: response?.data?.reg_id,
-        });
-        onSuccess(data);
+        onSuccess(response.data.resetToken);
         reset();
       } else {
         toast.error(

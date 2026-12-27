@@ -109,9 +109,9 @@ A comprehensive medical management system for Sant Nirankari Mission, featuring 
 
 ## 📦 Prerequisites
 
-- Node.js v18 or higher
+- Node.js 24 LTS (verified locally with 24.19.0)
 - MySQL 8.0 or higher
-- npm or yarn
+- npm with the committed lockfiles
 - Git
 
 ## 🚀 Installation
@@ -130,10 +130,11 @@ cd SNM_Medical
 cd backend
 
 # Install dependencies
-npm install
+npm ci
 
-# Set up environment variables
-cp .env.example .env
+# Obtain development-only configuration and an initialized disposable MySQL schema
+# from the application owner. The repository does not supply the SQL procedures
+# or a backend .env.example. Use the development database for local startup.
 
 # Start the server
 npm run dev
@@ -146,8 +147,9 @@ npm run dev
 cd frontend
 
 # Install dependencies
-npm install
+npm ci
 
+# Set VITE_API_BASE_URL to the local backend in your development environment.
 # Start the development server
 npm run dev
 ```
@@ -168,7 +170,7 @@ DB_PASSWORD=your_password
 DB_NAME=snm_medical
 
 # JWT Configuration
-JWT_SECRET=your_jwt_secret
+JWT_SECRET=<generate-a-unique-secret-outside-version-control>
 JWT_EXPIRES_IN=24h
 
 # File Upload Configuration
@@ -192,7 +194,7 @@ VITE_APP_ENV=development
 cd ../frontend
 
 # Install dependencies
-npm install
+npm ci
 
 # Create environment file
 cp .env.local.example .env.local
@@ -214,13 +216,13 @@ FRONTEND_URL=http://localhost:5173
 
 # Database Configuration (MySQL)
 DB_HOST=localhost
-DB_USER=root
+DB_USER=snm_app
 DB_PASSWORD=your_actual_mysql_password
 DB_NAME=snm_dispensary
 DB_PORT=3306
 
 # JWT Configuration
-JWT_SECRET=snm_dispensary_super_secret_jwt_key_2024_medical_management_system
+JWT_SECRET=<generate-a-unique-secret-outside-version-control>
 JWT_EXPIRES_IN=24h
 
 # Email Configuration (for password reset functionality)
@@ -270,10 +272,7 @@ USE snm_dispensary;
 
 ### 2. Import Tables and Stored Procedures
 
-```bash
-# Import the SQL file containing tables and stored procedures
-mysql -u root -p snm_dispensary < database/procedures.sql
-```
+Obtain the current MySQL schema and stored procedure definitions from the application owner. Restore them only into an approved disposable development database and verify the tables and procedures below.
 
 ### 3. Verify Installation
 
@@ -472,6 +471,18 @@ mysql -u root -p snm_dispensary < database/procedures.sql
 # Clear browser storage/cookies
 # Check token expiration time
 ```
+
+### Website Content
+
+Open **Website Content > Quotes** to manage the quote library, select the featured homepage quote, and edit both My Profile quotes in one draft. The first profile quote appears beside the heading on desktop and below it on mobile. The second appears beneath the qualification in the profile card. Type a profile quote and its optional source or copy them from the library. Clearing a profile quote's text hides that entry after publication.
+
+Open **Administrator Portal > Website Content** (`/admin/content`) to edit banners, About items, contact details, Samagam titles, and quotes. Choose the current Samagam and featured quote to display them on the homepage. The current Samagam supplies the heading for Registration, Daily, and Master reports, including printouts and spreadsheet exports. It can also appear on either camp page.
+
+Use Preview to review edits at mobile and desktop widths. Save draft keeps the edits on the server. Publish draft makes them available to visitors. Restore previous publication restores one version and keeps any saved draft. Reload latest retrieves another editor's saved changes. Until the first publication the public pages use the bundled site content.
+
+The public endpoint is `GET /api/website-content`. The editor uses the administrator endpoints below `/api/website-content/admin`. Draft, publish and restore requests carry the revision returned by the editor. A stale revision returns HTTP 409.
+
+For a single API instance, set `CMS_DATA_DIR` to a persistent directory outside the public web root and back it up. The development default is `backend/var/website-content`. Images use the existing Cloudinary integration or the dedicated `website` folder under `UPLOAD_DIR`. Back up local media with the content file. Uploaded images have public URLs, including images added while editing a draft. Use website imagery intended for public display. Multiple API replicas require a shared content store with transactional revision checks.
 
 ### Debug Mode
 

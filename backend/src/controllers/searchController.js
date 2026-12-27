@@ -22,7 +22,7 @@ exports.masterSearch = async (req, res) => {
       pagination
     });
   } catch (error) {
-    logger.error('Master Search Error', { error: error.message, filters: req.body });
+    logger.error('Master Search Error', { requestId: req.id });
     res.status(500).json({
       success: false,
       message: 'Failed to perform master search',
@@ -41,18 +41,14 @@ exports.exportSearch = async (req, res) => {
       limit: req.body.limit || 1000000
     });
 
-    const data = result?.data || [];
-
-    if (!Array.isArray(data) || data.length === 0) {
-      return res.status(200).json({ success: true, message: 'No data to export', data: [] });
-    }
+    const data = Array.isArray(result?.data) ? result.data : [];
 
     // Create workbook & worksheet
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Master Search');
 
     // sanitize / flatten objects and prepare headers
-    const firstRow = data[0];
+    const firstRow = data[0] ?? {};
     const keys = Object.keys(firstRow);
 
     // Create readable headers e.g., fullName -> Full Name
@@ -138,7 +134,7 @@ exports.updateSelected = async (req, res) => {
     logger.info('Bulk user update completed', { count: users.length });
     res.json({ success: true, message: 'Users updated successfully' });
   } catch (error) {
-    logger.error('Bulk user update failed', { error: error.message, count: req.body?.users?.length });
-    res.status(500).json({ success: false, message: 'Update failed' });
+    logger.error('Bulk user update failed', { count: req.body?.users?.length });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Update failed' });
   }
 };

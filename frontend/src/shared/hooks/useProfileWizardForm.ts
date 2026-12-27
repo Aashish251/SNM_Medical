@@ -4,10 +4,10 @@ import { calculateAge } from "@shared/lib/utils";
 import { normalizeApiError } from "@shared/api/errors";
 import { toast } from "@shared/lib/toast";
 import {
-  useLazyGetCitiesByStateQuery,
+  useGetCitiesByStateQuery,
   useGetRegistrationDropdownDataQuery,
 } from "@shared/services/commonApi";
-import { FormValues, CityItem } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { requiredFields, STEP_FIELDS } from "@shared/config/common";
 
 type ProfileWizardMode = "register" | "update";
@@ -45,11 +45,8 @@ const DEFAULT_FORM_VALUES: FormValues = {
 
 export function useProfileWizardForm(mode: ProfileWizardMode) {
   const [currentStep, setCurrentStep] = useState(1);
-  const [cities, setCities] = useState<CityItem[]>([]);
-  const { data: dropdownOption, isLoading: dropdownLoading } =
+  const { data: dropdownOption, isLoading: dropdownLoading, isError: dropdownError, refetch: retryDropdowns } =
     useGetRegistrationDropdownDataQuery();
-  const [triggerGetCitiesByState, { isLoading: citiesLoading }] =
-    useLazyGetCitiesByStateQuery();
 
   const formOptions: UseFormProps<FormValues> = {
     defaultValues: DEFAULT_FORM_VALUES,
@@ -59,6 +56,9 @@ export function useProfileWizardForm(mode: ProfileWizardMode) {
   const form = useForm<FormValues>(formOptions);
   const { watch, setValue, trigger } = form;
   const stateId = watch("stateId");
+  const { currentData: cityResponse, isFetching: citiesLoading, error: citiesError } = useGetCitiesByStateQuery(
+    { stateId: Number(stateId) }, { skip: !Number(stateId) }
+  );
   const birthdate = watch("dateOfBirth");
 
   useEffect(() => {
@@ -66,24 +66,8 @@ export function useProfileWizardForm(mode: ProfileWizardMode) {
   }, [birthdate, setValue]);
 
   useEffect(() => {
-    const fetchCities = async (id: number) => {
-      try {
-        const result = await triggerGetCitiesByState({ stateId: id }).unwrap();
-        setCities(result?.data?.cities || []);
-      } catch (error) {
-        toast.error(normalizeApiError(error).message);
-        setCities([]);
-      }
-    };
-
-    const id = Number(stateId);
-    if (id) {
-      void fetchCities(id);
-    } else {
-      setCities([]);
-      setValue("cityId", "");
-    }
-  }, [stateId, setValue, triggerGetCitiesByState]);
+    if (citiesError) toast.error(normalizeApiError(citiesError).message);
+  }, [citiesError]);
 
   const nextStep = async (skipValidation: boolean | unknown = false) => {
     if (skipValidation === true) {
@@ -117,7 +101,9 @@ export function useProfileWizardForm(mode: ProfileWizardMode) {
     resetStep,
     dropdownOption,
     dropdownLoading,
-    cities,
+    dropdownError,
+    retryDropdowns,
+    cities: stateId && !citiesLoading ? cityResponse?.data?.cities || [] : [],
     citiesLoading,
     form,
   };

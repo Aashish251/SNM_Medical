@@ -17,7 +17,7 @@ export function EntityListPrimaryButtons<T extends { id: string }>({
   const PrimaryIcon = config.primaryAction?.icon;
 
   return (
-    <div className="flex gap-2">
+    <div className="flex max-w-full flex-wrap gap-2">
       {config.secondaryAction && SecondaryIcon && (
         <Button
           variant="outline"

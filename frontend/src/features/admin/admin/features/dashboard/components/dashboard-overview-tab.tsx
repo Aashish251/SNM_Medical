@@ -4,11 +4,7 @@ import { QuickActionCard } from "./quick-action-card";
 import { RecentActivityCard } from "./recent-activity-card";
 import { SectionHeader } from "./section-header";
 import { StaffOverviewCard } from "./staff-overview-card";
-import {
-  departmentStaff as defaultDepartmentStaff,
-  quickActions,
-  recentActivities as defaultRecentActivities,
-} from "../data/dashboard-data";
+import { quickActions } from "../data/dashboard-data";
 import type {
   AdminDashboardSummary,
   DashboardStatsData,
@@ -33,6 +29,7 @@ interface DashboardOverviewTabProps {
   recentPatients?: PatientRegistrationItem[] | null;
   bloodDrives?: BloodDriveItem[] | null;
   isLoading?: boolean;
+  healthDrives?: number;
 }
 
 export function DashboardOverviewTab({
@@ -41,6 +38,7 @@ export function DashboardOverviewTab({
   recentPatients,
   bloodDrives,
   isLoading = false,
+  healthDrives,
 }: DashboardOverviewTabProps) {
   // 1. Resolve department stats list
   const apiDeptStats = dashboardStats?.departmentStats || dashboardStats?.stats;
@@ -62,27 +60,16 @@ export function DashboardOverviewTab({
         };
       });
     }
-    const defaultTotal = defaultDepartmentStaff.reduce(
-      (sum, d) => sum + d.value,
-      0
-    );
-    return defaultDepartmentStaff.map((dept) => ({
-      ...dept,
-      percentage: defaultTotal > 0 ? Math.round((dept.value / defaultTotal) * 100) : 0,
-    }));
+    return [];
   }, [apiDeptStats]);
 
   // 2. Resolve summary KPI stats
-  const totalUsers = summary?.totalUsers ?? dashboardStats?.totalUsers ?? 1248;
-  const presentUsers = summary?.presentUsers ?? 38;
-  const usersWithPass = summary?.usersWithPass ?? 42;
-  const totalStaffCount =
-    summary?.medicalStaff ??
-    departments.reduce((sum, d) => sum + d.value, 0);
-  const totalBloodDrives = bloodDrives?.length ?? 12;
-
-  const presentPercentage =
-    totalUsers > 0 ? Math.round((presentUsers / totalUsers) * 100) : 0;
+  const unavailable = isLoading ? "Loading..." : "Unavailable";
+  const totalUsers = summary?.totalUsers ?? dashboardStats?.totalUsers ?? unavailable;
+  const presentUsers = summary?.presentUsers ?? unavailable;
+  const usersWithPass = summary?.usersWithPass ?? unavailable;
+  const totalStaffCount = summary?.medicalStaff ?? unavailable;
+  const totalBloodDrives = bloodDrives?.length ?? unavailable;
 
   // 3. Resolve recent activities (prefer live patient registrations)
   const activities: RecentActivityItem[] = React.useMemo(() => {
@@ -90,13 +77,13 @@ export function DashboardOverviewTab({
       const patientItems: RecentActivityItem[] = recentPatients
         .slice(0, 5)
         .map((p) => {
-          let formattedTime = "Recently";
-          if (p.date) {
+          let formattedTime = "Date unavailable";
+          if (p.date && Number.isFinite(Date.parse(p.date))) {
             formattedTime = new Intl.DateTimeFormat("en-US", {
               month: "short",
               day: "numeric",
             }).format(new Date(p.date));
-          } else if (p.createdAt) {
+          } else if (p.createdAt && Number.isFinite(Date.parse(p.createdAt))) {
             formattedTime = new Intl.DateTimeFormat("en-US", {
               month: "short",
               day: "numeric",
@@ -107,8 +94,8 @@ export function DashboardOverviewTab({
 
           const details = [
             `Reg #${p.regnNo}`,
-            p.disease || "OPD Consultation",
-            p.age ? `${p.age} yrs` : null,
+            p.disease,
+            p.age != null ? `${p.age} yrs` : null,
           ]
             .filter(Boolean)
             .join(" • ");
@@ -125,13 +112,9 @@ export function DashboardOverviewTab({
           };
         });
 
-      // If we have fewer than 4 patient items, pad with default administrative events
-      if (patientItems.length < 4) {
-        return [...patientItems, ...defaultRecentActivities.slice(0, 4 - patientItems.length)];
-      }
       return patientItems;
     }
-    return defaultRecentActivities;
+    return [];
   }, [recentPatients]);
 
   return (
@@ -145,24 +128,20 @@ export function DashboardOverviewTab({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid gap-4 @md/content:grid-cols-2 @3xl/content:grid-cols-3 @6xl/content:grid-cols-6">
           <DashboardStatCard
             label="Total Registrations"
             value={totalUsers}
             icon={ClipboardList}
             color="#2563EB"
             badge="Enrolled"
-            change="+12% from last month"
-            trend="up"
           />
           <DashboardStatCard
             label="Present on Duty"
             value={presentUsers}
             icon={UserCheck}
             color="#059669"
-            badge={`${presentPercentage}% active`}
             change="Verified presence today"
-            trend="up"
           />
           <DashboardStatCard
             label="Pass Entry Issued"
@@ -177,7 +156,7 @@ export function DashboardOverviewTab({
             value={totalStaffCount}
             icon={Stethoscope}
             color="#0EA5E9"
-            change={`Across ${departments.length} departments`}
+            change={apiDeptStats ? `Across ${departments.length} departments` : undefined}
           />
           <DashboardStatCard
             label="Blood Donation Camps"
@@ -188,12 +167,12 @@ export function DashboardOverviewTab({
             change="Scheduled & completed"
           />
           <DashboardStatCard
-            label="Health Checkups"
-            value={24}
+            label="Health Camps"
+            value={healthDrives ?? unavailable}
             icon={HeartPulse}
             color="#10B981"
             badge="Outreach"
-            change="Community camps held"
+            change="Recorded health camps"
           />
         </div>
       </section>
@@ -204,7 +183,7 @@ export function DashboardOverviewTab({
           title="Staff Information"
           description="Department-wise active staff count across Medical Seva units."
         />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 @md/content:grid-cols-3 @3xl/content:grid-cols-4 @6xl/content:grid-cols-6">
           {departments.map((dept) => (
             <StaffOverviewCard
               key={dept.title}
@@ -226,6 +205,7 @@ export function DashboardOverviewTab({
             description="Live feed of recent patient consultations and key administrative events."
           />
           <div className="space-y-2.5">
+            {!activities.length && <p>{recentPatients ? "No recent patient visits." : "Patient activity unavailable."}</p>}
             {activities.map((activity) => (
               <RecentActivityCard key={activity.id} activity={activity} />
             ))}

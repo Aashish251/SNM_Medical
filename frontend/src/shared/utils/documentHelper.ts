@@ -1,3 +1,5 @@
+import { toast } from '@shared/lib/toast';
+
 /**
  * Document View Helper
  * Resolves document/PDF URLs to safe viewing endpoints.
@@ -11,33 +13,43 @@ export const getDocumentViewUrl = (regId?: number | string | null, localBlobPath
 
   if (!regId) return "";
 
-  const rawBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+  const rawBase = import.meta.env.VITE_API_BASE_URL || "";
   const baseUrl = rawBase.trim().replace(/\/+$/, "");
 
   return `${baseUrl}/api/files/view?regId=${encodeURIComponent(String(regId))}`;
 };
 
+export async function loadSavedCertificate(regId: string | number, signal?: AbortSignal) {
+  const { store } = await import('@app/store');
+  const token = store.getState().auth.token;
+  const response = await fetch(getDocumentViewUrl(regId), {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    cache: "no-store", signal,
+  });
+  const status = response.headers.get("X-Document-Status");
+  if (status === "missing") throw new Error("No certificate is available.");
+  if (status === "unavailable") throw new Error("The document provider is unavailable.");
+  if (!response.ok) throw new Error("Unable to open certificate.");
+  const blob = await response.blob();
+  if (!blob.type || blob.type === "application/octet-stream") {
+    const bytes = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    if (String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-") return blob.slice(0, blob.size, "application/pdf");
+    if ([0xff, 0xd8, 0xff].every((b, i) => bytes[i] === b)) return blob.slice(0, blob.size, "image/jpeg");
+    if ([137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b)) return blob.slice(0, blob.size, "image/png");
+  }
+  if (!["application/pdf", "image/jpeg", "image/png"].includes(blob.type.split(";")[0])) {
+    throw new Error("This certificate format cannot be previewed.");
+  }
+  return blob;
+}
+
 export const openDocumentView = async (regId?: number | string | null): Promise<void> => {
-  const documentUrl = getDocumentViewUrl(regId);
-  if (!documentUrl) return;
+  if (!regId) return;
 
   const documentWindow = window.open("about:blank", "certificatePreview", "popup=yes,width=1000,height=800,resizable=yes,scrollbars=yes");
 
   try {
-    const persistedState = localStorage.getItem("persist:root");
-    const persistedRoot = persistedState ? JSON.parse(persistedState) : null;
-    const persistedAuth = persistedRoot?.auth ? JSON.parse(persistedRoot.auth) : null;
-    const token = persistedAuth?.token as string | undefined;
-
-    const response = await fetch(documentUrl, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-
-    if (!response.ok) {
-      throw new Error("Unable to open certificate");
-    }
-
-    const documentBlob = await response.blob();
+    const documentBlob = await loadSavedCertificate(regId);
     const blobUrl = URL.createObjectURL(documentBlob);
     if (documentWindow) {
       documentWindow.location.href = blobUrl;
@@ -45,6 +57,6 @@ export const openDocumentView = async (regId?: number | string | null): Promise<
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   } catch (error) {
     documentWindow?.close();
-    console.error("Unable to open certificate", error);
+    toast.error(error instanceof Error ? error.message : "Unable to open certificate.");
   }
 };

@@ -18,7 +18,6 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { cn } from "@admin/lib/utils";
-import { useAppSelector } from "@app/store/hooks";
 import {
   Table,
   TableBody,
@@ -82,14 +81,13 @@ export function MasterSearchTable({
   isExporting,
   hasSearched = true,
 }: MasterSearchTableProps) {
-  const currentUserId = useAppSelector((state) => state.auth.userDetails?.id);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
   const columns = useMemo(
-    () => createMasterSearchColumns({ onApprove, isApproving, currentUserId }),
-    [currentUserId, isApproving, onApprove]
+    () => createMasterSearchColumns({ onApprove, isApproving }),
+    [isApproving, onApprove]
   );
 
   const sorting: SortingState = sortState.column
@@ -172,7 +170,7 @@ export function MasterSearchTable({
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
       {/* Table Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-100/90 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-800/90">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-200 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-950">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
             <Contact2 className="h-5 w-5" />
@@ -187,7 +185,7 @@ export function MasterSearchTable({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex max-w-full flex-wrap items-center gap-2.5">
           {/* Table / Card View Toggle */}
           <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800">
             <Button

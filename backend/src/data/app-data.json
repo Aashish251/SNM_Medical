@@ -3,5 +3,28 @@
   "healthDrives": [],
   "eligibilityChecks": [],
   "patientRegistrations": [],
-  "dutyCharts": []
+  "dutyCharts": [
+    {
+      "id": 1,
+      "title": "58TH MAHARASHTRA NIRANKARI SANT SAMAGAM",
+      "department": "General OPD",
+      "date": "2026-11-21",
+      "year": 2026,
+      "entries": [
+        {
+          "id": 1,
+          "regId": 41,
+          "name": "ARADHANA BIRBAL GUPTA",
+          "contact": "7039364954",
+          "shift": "Morning (8.00 AM to 4.00 PM)",
+          "status": "assigned",
+          "createdAt": "2026-11-21T16:45:20.501Z",
+          "updatedAt": "2026-11-21T16:45:20.501Z"
+        }
+      ],
+      "createdAt": "2026-11-21T16:45:20.501Z",
+      "updatedAt": "2026-11-21T16:45:20.501Z"
+    }
+  ],
+  "reportBuilders": {}
 }

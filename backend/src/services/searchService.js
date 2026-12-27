@@ -1,35 +1,5 @@
 const { promisePool } = require('../config/database');
-const ExcelJS = require('exceljs');
 const logger = require('../utils/logger');
-
-const toCamelCase = (obj) => {
-  const newObj = {};
-  Object.keys(obj).forEach((key) => {
-    const camelKey = key
-      .toLowerCase()
-      .replace(/_([a-z])/g, (g) => g[1].toUpperCase());
-    newObj[camelKey] = obj[key];
-  });
-  return newObj;
-};
-
-exports.getSewaLocations = async () => {
-  let connection;
-  try {
-    connection = await promisePool.getConnection();
-    const [resultSets] = await connection.execute(
-      `CALL sp_get_sewalocation_by_id(?)`,
-      [0] // 0 => get all sewa locations
-    );
-    const results = resultSets[0] || resultSets;
-    return results.map(toCamelCase);
-  } catch (error) {
-    logger.error('getSewaLocations Error', { error: error.message });
-    throw error;
-  } finally {
-    if (connection) connection.release();
-  }
-};
 
 exports.masterSearch = async ({
   searchKey = null,
@@ -222,89 +192,42 @@ exports.approveUser = async (regId) => {
 };
 
 
-//  Update selected users' values
-exports.updateSelectedUsers = async (userUpdates) => {
-  let connection;
+// This allowlist also keeps SQL column names independent of request keys.
+const patchFields = ['is_present', 'pass_entry', 'department_id', 'qualification_id', 'sewa_location_id', 'is_deleted', 'is_admin', 'remark', 'samagam_held_in', 'onduty'];
+const optionalText = new Set(['remark', 'samagam_held_in', 'onduty']);
+const invalidPatch = message => Object.assign(new Error(message), { status: 400 });
+
+exports.updateSelectedUsers = async users => {
+  if (!Array.isArray(users) || !users.length) throw invalidPatch('At least one user is required.');
+  const patches = users.map(user => {
+    const id = Number(user?.reg_id);
+    if (!Number.isSafeInteger(id) || id < 1) throw invalidPatch('Invalid registration ID.');
+    const fields = patchFields.filter(field => user[field] != null && !(optionalText.has(field) && user[field] === ''));
+    if (!fields.length) throw invalidPatch('Each user must have at least one update.');
+    return { id, fields, values: fields.map(field => user[field]) };
+  }).sort((a, b) => a.id - b.id);
+  const ids = patches.map(patch => patch.id);
+  if (new Set(ids).size !== ids.length) throw invalidPatch('Duplicate registration ID.');
+  let connection = await promisePool.getConnection();
+  let transaction = false;
   try {
-    connection = await promisePool.getConnection();
-
-    const queries = userUpdates.map((u) => {
-      // Build dynamic UPDATE query based on provided fields
-      const updateFields = [];
-      const updateValues = [];
-
-      if (u.is_present !== undefined && u.is_present !== null) {
-        updateFields.push('is_present = ?');
-        updateValues.push(u.is_present);
-      }
-
-      if (u.pass_entry !== undefined && u.pass_entry !== null) {
-        updateFields.push('pass_entry = ?');
-        updateValues.push(u.pass_entry);
-      }
-
-      if (u.department_id !== undefined && u.department_id !== null) {
-        updateFields.push('department_id = ?');
-        updateValues.push(u.department_id);
-      }
-
-      if (u.qualification_id !== undefined && u.qualification_id !== null) {
-        updateFields.push('qualification_id = ?');
-        updateValues.push(u.qualification_id);
-      }
-
-      if (u.sewa_location_id !== undefined && u.sewa_location_id !== null) {
-        updateFields.push('sewa_location_id = ?');
-        updateValues.push(u.sewa_location_id);
-      }
-
-      if (u.is_deleted !== undefined && u.is_deleted !== null) {
-        updateFields.push('is_deleted = ?');
-        updateValues.push(u.is_deleted);
-      }
-
-      if (u.is_admin !== undefined && u.is_admin !== null) {
-        updateFields.push('is_admin = ?');
-        updateValues.push(u.is_admin);
-      }
-
-      if (u.remark !== undefined && u.remark !== null && u.remark !== '') {
-        updateFields.push('remark = ?');
-        updateValues.push(u.remark);
-      }
-
-      if (u.samagam_held_in !== undefined && u.samagam_held_in !== null && u.samagam_held_in !== '') {
-        updateFields.push('samagam_held_in = ?');
-        updateValues.push(u.samagam_held_in);
-      }
-
-      if (u.onduty !== undefined && u.onduty !== null && u.onduty !== '') {
-        updateFields.push('onduty = ?');
-        updateValues.push(u.onduty);
-      }
-
-      // Return early if no fields to update
-      if (updateFields.length === 0) {
-        return Promise.resolve();
-      }
-
-      // Add regId at the end for WHERE clause
-      updateValues.push(u.reg_id);
-
-      return connection.execute(
-        `UPDATE registration_tbl 
-         SET ${updateFields.join(', ')} 
-         WHERE reg_id = ?`,
-        updateValues
-      );
-    });
-
-    await Promise.all(queries);
+    await connection.beginTransaction();
+    transaction = true;
+    const placeholders = ids.map(() => '?').join(', ');
+    const [rows] = await connection.execute(`SELECT reg_id FROM registration_tbl WHERE reg_id IN (${placeholders}) ORDER BY reg_id FOR UPDATE`, ids);
+    if (rows.length !== ids.length) throw Object.assign(new Error('One or more users were not found.'), { status: 404 });
+    for (const { id, fields, values } of patches) {
+      const assignments = fields.map(field => field + ' = ?').join(', ');
+      await connection.execute(`UPDATE registration_tbl SET ${assignments} WHERE reg_id = ?`, [...values, id]);
+    }
+    await connection.commit();
     return true;
   } catch (error) {
-    logger.error('updateSelectedUsers Service Error', { error: error.message, count: userUpdates?.length });
+    if (transaction) {
+      try { await connection.rollback(); } catch { connection.destroy(); connection = null; }
+    }
     throw error;
   } finally {
-    if (connection) connection.release();
+    connection?.release();
   }
 };
