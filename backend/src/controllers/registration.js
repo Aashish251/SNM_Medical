@@ -75,6 +75,7 @@ exports.checkAvailability = async (req, res) => {
 };
 
 exports.registerUser = async (req, res, next) => {
+  const isAdmin = req.user?.userType === "admin";
   try {
     const files = req.files || {};
     const userData = req.body || {};
@@ -89,10 +90,16 @@ exports.registerUser = async (req, res, next) => {
       return sendResponse(res, 400, false, "No registration data provided");
     }
 
+    if (!isAdmin) delete userData.remark;
     await registrationService.createUser(userData, () => uploadRegistrationFiles(files));
     return sendSuccess(res, 'Registration request received.', null, 201);
   } catch (error) {
-    if (/already registered|duplicate entry/i.test(error.message) || error.code === 'ER_DUP_ENTRY') {
+    if (error.name === 'ConflictError' || error.code === 'ER_DUP_ENTRY' || /already registered|duplicate entry/i.test(error.message)) {
+      if (isAdmin) {
+        const message = error.name === 'ConflictError' ? error.message : 'Email or mobile number already registered.';
+        return sendError(res, message, 409);
+      }
+      // Public requests must not disclose whether a staff account exists.
       return sendSuccess(res, 'Registration request received.', null, 201);
     }
     next(error);

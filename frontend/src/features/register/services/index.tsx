@@ -24,6 +24,14 @@ export const RegisterApi = baseApi.injectEndpoints({
         },
       }),
     }),
+    registerStaff: builder.mutation<RegisterUserResponse, FormData>({
+      query: (body) => ({
+        url: "/api/registration/admin/register",
+        method: "POST",
+        body,
+        headers: { "x-is-form-data": "true" },
+      }),
+    }),
     checkRegistrationAvailability: builder.mutation<AvailabilityResponse, { email: string; mobileNo: string }>({
       query: (body) => ({
         url: "/api/registration/check-availability",
@@ -37,5 +45,6 @@ export const RegisterApi = baseApi.injectEndpoints({
 
 export const {
   useRegisterUserMutation,
+  useRegisterStaffMutation,
   useCheckRegistrationAvailabilityMutation,
 } = RegisterApi;

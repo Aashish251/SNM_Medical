@@ -53,11 +53,12 @@ const fileFilter = (req, file, cb) => {
   cb(null, true);
 };
 
-const upload = multer({
+const createUpload = (fileSize) => multer({
   storage,
   fileFilter,
-  limits: { files: 2, fields: 50, fieldSize: 65536, parts: 52, fileSize: 5 * 1024 * 1024 }
+  limits: { files: 2, fields: 50, fieldSize: 65536, parts: 52, fileSize }
 });
 
-module.exports = upload;
+module.exports = createUpload(5 * 1024 * 1024);
+module.exports.registrationUpload = createUpload(2 * 1024 * 1024);
 

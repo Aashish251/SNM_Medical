@@ -5,7 +5,7 @@ import type { RootState } from "@app/store";
 import { useSelector } from "react-redux";
 import { validationRules } from "@shared/lib/formValidation";
 
-export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = false }: any) => {
+export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = false, allowRemark = false }: any) => {
   const {
     register,
     watch,
@@ -27,7 +27,7 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = fa
               placeholder="Enter your password"
               register={register(
                 "password",
-                validationRules.password({ minLength: 6 })
+                validationRules.password({ minLength: 6, excludeOuterSpaces: true })
               )}
               error={errors.password}
             />
@@ -118,7 +118,7 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = fa
         {/* Textarea Field - full width */}
         <div className="col-span-full">
           <TextareaField
-            disabled={userType === "admin" ? false : true}
+            disabled={userType !== "admin" || !(editing || allowRemark)}
             label="Remark (Added by Administration Team)"
             placeholder="This field will be filled by the administration team after review"
             register={register(

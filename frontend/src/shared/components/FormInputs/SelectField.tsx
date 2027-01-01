@@ -80,6 +80,7 @@ export const SelectField = <T extends FieldValues>({
                   {/* Only add right padding when clear button will be shown (hasValue && not readOnly).
                       Otherwise keep normal padding so no extra empty space appears on the right. */}
                   <SelectTrigger
+                    ref={field.ref}
                     id={id}
                     className={`${hasValue && !readOnly ? "pr-8" : "pr-2"} font-medium text-gray-700`}
                   >

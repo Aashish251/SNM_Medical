@@ -142,6 +142,7 @@ describe("ProfessionalDetailsStep required field validation", () => {
       expect(screen.getByText("Preferred Shift Time is required")).toBeDefined();
     });
 
+    expect(document.activeElement).toBe(document.getElementById("qualificationId"));
     expect(toast.error).toHaveBeenCalledWith(
       "Please fill all required fields correctly before proceeding."
     );

@@ -1,7 +1,7 @@
 import { useState, type FC } from "react";
 import { Button } from "@shared/components/ui/button";
 import { TextField } from "@shared/components/FormInputs/TextField";
-import { DUMMY } from "@shared/config/common";
+import { DUMMY, STEP_FIELDS } from "@shared/config/common";
 import type { UseFormReturn } from "react-hook-form";
 import type { FormValues, CityItem } from "@shared/types/CommonType";
 import {
@@ -13,8 +13,7 @@ import {
 } from "@shared/components/FormInputs";
 import { SearchableSelect } from "@shared/components/FormInputs/SearchableSelect";
 import { isValidBirthdate } from "@shared/lib/utils";
-import { requiredFields } from "@shared/config/common";
-import { createFileValidation, validationRules } from "@shared/lib/formValidation";
+import { createFileValidation, validationRules, sanitizeWhitespace, fullNamePattern } from "@shared/lib/formValidation";
 import { toast } from "@shared/lib/toast";
 import { ApiErrorDialog } from "@shared/components/ApiErrorDialog";
 
@@ -60,14 +59,14 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
 
   const handleNext = async () => {
     form.clearErrors("root");
-    setChecking(true);
     try {
-      const valid = await form.trigger(requiredFields[1]);
+      const valid = await form.trigger(STEP_FIELDS[1], { shouldFocus: true });
       if (!valid) {
         toast.error("Please fill all required fields correctly before proceeding.");
         return;
       }
       if (checkAvailability) {
+        setChecking(true);
         const [email, mobileNo] = form.getValues(["email", "mobileNo"]);
         const result = await checkAvailability({ email, mobileNo });
         // The page-level reset is also available while the request is pending.
@@ -114,15 +113,15 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
         <TextField
           label="Full Name"
           required
-          register={register(
-            "fullName",
-            validationRules.trimmedAlphabetic(
-              "Full name",
-              "fullName",
-              form.setValue,
-              { required: true, maxLength: 50 }
-            )
-          )}
+          register={register("fullName", {
+            ...validationRules.trimmedAlphabetic("Full name", "fullName", form.setValue, {
+              required: true, maxLength: 50,
+            }),
+            validate: (value) => {
+              const name = sanitizeWhitespace(value);
+              return (fullNamePattern.test(name) && name.length >= 2) || "Enter a full name with at least 2 letters";
+            },
+          })}
           placeholder="Enter full name"
           error={errors.fullName}
         />
@@ -224,6 +223,7 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
           control={control}
           name="stateId"
           label="State"
+          rules={validationRules.requiredId("State")}
           options={states}
           labelKey="state_name"
           valueKey="id"
@@ -239,6 +239,7 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
           control={control}
           name="cityId"
           label="City"
+          rules={validationRules.requiredId("City")}
           options={cities}
           labelKey="city_name"
           valueKey="id"
@@ -269,15 +270,16 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
             label="Address"
             placeholder="Enter address"
             required
-            register={register(
-              "address",
-              validationRules.trimmedRequired(
-                "Address",
-                "address",
-                form.setValue,
-                { minLength: 5, maxLength: 500 }
-              )
-            )}
+            register={register("address", {
+              ...validationRules.trimmedRequired("Address", "address", form.setValue, {
+                minLength: 5, maxLength: 500,
+              }),
+              validate: (value) => {
+                const address = sanitizeWhitespace(value);
+                if (address.length < 5) return "Address must be at least 5 characters";
+                return /[A-Za-z]/.test(address) || "Address must include at least one letter";
+              },
+            })}
             error={errors.address}
           />
         </div>

@@ -122,6 +122,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 <div className="relative">
                   <PopoverTrigger asChild>
                     <Button
+                      ref={field.ref}
                       id={name}
                       variant="outline"
                       role="combobox"

@@ -83,7 +83,7 @@ const Register = () => {
       const formData = createRegistrationFormData(trimmedData);
 
       await triggerRegisterUser(formData).unwrap();
-      toast.success("Registration request received.");
+      toast.success("Request received. If you already have an account, sign in or reset your password.");
       setDisabled(false);
       navigate("/login"); // redirect on success
     } catch (error) {
@@ -112,7 +112,11 @@ const Register = () => {
         </div>
 
         <motion.form
-          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (currentStep === 3 && !disabled) void handleSubmit(onSubmit)(event);
+          }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}

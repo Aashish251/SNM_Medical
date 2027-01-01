@@ -308,8 +308,8 @@ describe("formValidation utilities", () => {
   });
 
   describe("validationRules.password", () => {
-    const rule = validationRules.password({ minLength: 6 });
-    const validate = rule.validate as any;
+    const rule = validationRules.password({ minLength: 6, excludeOuterSpaces: true });
+    const validate = rule.validate!;
 
     it("has required error message", () => {
       expect(rule.required).toBe("Password is required");
@@ -326,6 +326,11 @@ describe("formValidation utilities", () => {
 
     it("accepts valid password", () => {
       expect(validate("ValidPassword123")).toBe(true);
+    });
+
+    it("excludes surrounding spaces from the registration minimum length", () => {
+      expect(validate(" abcde")).toMatch(/at least 6/);
+      expect(validate(" abcdef ")).toBe(true);
     });
   });
 

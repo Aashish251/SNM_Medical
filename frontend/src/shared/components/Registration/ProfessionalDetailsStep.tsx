@@ -9,7 +9,7 @@ import {
 import { SearchableSelect } from "@shared/components/FormInputs/SearchableSelect";
 import { createFileValidation, validationRules } from "@shared/lib/formValidation";
 import { toast } from "@shared/lib/toast";
-import { requiredFields, STEP_FIELDS } from "@shared/config/common";
+import { STEP_FIELDS } from "@shared/config/common";
 import type { UseFormReturn } from "react-hook-form";
 import type { FormValues } from "@shared/types/CommonType";
 
@@ -56,8 +56,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
   const handleNext = async () => {
     form.clearErrors("root");
-    const fieldsToValidate = STEP_FIELDS[2] || requiredFields[2];
-    const valid = await form.trigger(fieldsToValidate);
+    const valid = await form.trigger(STEP_FIELDS[2], { shouldFocus: true });
     if (!valid) {
       toast.error("Please fill all required fields correctly before proceeding.");
       return;
@@ -72,6 +71,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
           control={control}
           name="qualificationId"
           label="Qualification"
+          rules={validationRules.requiredId("Qualification")}
           options={qualifications}
           labelKey="qualification_name"
           valueKey="id"
@@ -83,6 +83,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
           control={control}
           name="departmentId"
           label="Department"
+          rules={validationRules.requiredId("Department")}
           options={departments}
           labelKey="department_name"
           valueKey="id"
@@ -92,6 +93,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <SelectField
           label="Available Days"
+          rules={validationRules.requiredId("Available Days")}
           name="availableDayId"
           control={control}
           options={availableDays}
@@ -103,6 +105,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <SelectField
           label="Preferred Shift Time"
+          rules={validationRules.requiredId("Preferred Shift Time")}
           name="shiftTimeId"
           control={control}
           options={shiftTimes}

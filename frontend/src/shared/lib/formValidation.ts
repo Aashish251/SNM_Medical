@@ -196,6 +196,16 @@ export const validationRules = {
     },
   }),
 
+  requiredId: (label: string): ValidationRule => ({
+    required: `${label} is required`,
+    validate: (value: unknown) => {
+      if (typeof value === "string" && isWhitespaceOnly(value)) return `${label} cannot contain only spaces`;
+      return ((typeof value === "string" || typeof value === "number") &&
+        /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value)))
+        || `Select a valid option for ${label}`;
+    },
+  }),
+
   /**
    * Disallows whitespace-only values (useful for optional text fields).
    */
@@ -422,7 +432,7 @@ export const validationRules = {
   /**
    * Password rule. Rejects empty and whitespace-only passwords.
    */
-  password: (options?: { minLength?: number; maxLength?: number; message?: string }): ValidationRule => {
+  password: (options?: { minLength?: number; maxLength?: number; message?: string; excludeOuterSpaces?: boolean }): ValidationRule => {
     const minLen = options?.minLength ?? 6;
     const maxLen = options?.maxLength ?? 16;
     const requiredMsg = options?.message || "Password is required";
@@ -440,6 +450,9 @@ export const validationRules = {
         if (!value) return requiredMsg;
         if (typeof value === "string" && isWhitespaceOnly(value)) {
           return "Password cannot contain only spaces";
+        }
+        if (options?.excludeOuterSpaces && typeof value === "string" && value.trim().length < minLen) {
+          return `Password must be at least ${minLen} characters excluding surrounding spaces`;
         }
         return true;
       },
@@ -668,7 +681,7 @@ export const createFileValidation = ({
 
       if (file && file.size > maxSizeBytes) {
         const currentMB = (file.size / 1024 / 1024).toFixed(2);
-        return `File size must be under ${maxSizeMB}MB (current size: ${currentMB}MB)`;
+        return `File size must be ${maxSizeMB} MB or smaller (current size: ${currentMB}MB)`;
       }
       return true;
     },

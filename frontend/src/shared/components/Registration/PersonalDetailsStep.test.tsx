@@ -83,6 +83,38 @@ describe("Personal Details Next button", () => {
     expect(advance).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Enter full name", "A", /at least 2 letters/],
+    ["Enter address", "12345", /at least one letter/],
+  ])("focuses the invalid field %s before any availability request", async (placeholder, value, message) => {
+    const check = vi.fn();
+    const advance = renderStep(check);
+    const input = screen.getByPlaceholderText(placeholder);
+    fireEvent.change(input, { target: { value } });
+    clickNext();
+    await screen.findByText(message);
+    expect(document.activeElement).toBe(input);
+    expect(advance).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["photo.pdf", 12, /File type not supported/],
+    ["photo.png", 2 * 1024 * 1024 + 1, /File size/],
+  ])("blocks an invalid profile picture %s on Next", async (name, size, message) => {
+    const check = vi.fn();
+    const advance = renderStep(check);
+    const input = document.querySelector<HTMLInputElement>('input[name="profilePic"]')!;
+    const file = new File([new Uint8Array(size)], name);
+    const files = Object.create(FileList.prototype, { 0: { value: file }, length: { value: 1 } }) as FileList;
+    fireEvent.change(input, { target: { files } });
+    clickNext();
+    await screen.findByText(message);
+    expect(document.activeElement).toBe(input);
+    expect(check).not.toHaveBeenCalled();
+    expect(advance).not.toHaveBeenCalled();
+  });
+
   it("validates the email format before calling the lookup", async () => {
     const check = vi.fn();
     const advance = renderStep(check);

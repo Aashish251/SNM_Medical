@@ -26,7 +26,7 @@ import {
   ProfessionalDetailsStep,
   LoginDetailsStep,
 } from "@widgets/registration-wizard";
-import { useCheckRegistrationAvailabilityMutation, useRegisterUserMutation } from "@features/register/services";
+import { useCheckRegistrationAvailabilityMutation, useRegisterStaffMutation } from "@features/register/services";
 import { createRegistrationFormData } from "@entities/registration";
 import type { FormValues } from "@shared/types/CommonType";
 import { trimFormValues } from "@shared/lib/formValidation";
@@ -44,7 +44,7 @@ import {
 } from "lucide-react";
 
 export function Users() {
-  const [triggerRegisterUser] = useRegisterUserMutation();
+  const [triggerRegisterUser] = useRegisterStaffMutation();
   const [checkAvailability] = useCheckRegistrationAvailabilityMutation();
   const navigate = useNavigate();
   const [disabled, setDisabled] = useState(false);
@@ -62,6 +62,8 @@ export function Users() {
     resetStep,
     dropdownOption,
     dropdownLoading,
+    dropdownError,
+    retryDropdowns,
     cities,
     citiesLoading,
     form,
@@ -105,7 +107,7 @@ export function Users() {
         userType: trimmedData.userType || "ms",
       };
 
-      const formData = createRegistrationFormData(registrationData);
+      const formData = createRegistrationFormData(registrationData, { includeRemark: true });
 
       await triggerRegisterUser(formData).unwrap();
       sonnerToast.success("Staff registration request received.");
@@ -122,7 +124,8 @@ export function Users() {
     } catch (error) {
       setDisabled(false);
       reportError(error, { source: "admin-registration" });
-      const message = normalizeApiError(error).message;
+      const { message, status } = normalizeApiError(error);
+      if (status === 409) setCurrentStep(1);
       setSubmitError(message);
     }
   };
@@ -191,7 +194,7 @@ export function Users() {
                     Registration Completed Successfully!
                   </h4>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    Medical staff member <strong className="text-foreground">{successInfo.name}</strong> ({successInfo.email}) has been enrolled in the directory.
+                    Medical staff member <strong className="text-foreground">{successInfo.name}</strong> ({successInfo.email}) has been registered and is awaiting approval.
                   </p>
                 </div>
               </div>
@@ -220,7 +223,12 @@ export function Users() {
         </AnimatePresence>
 
         {/* Form Loading State */}
-        {dropdownLoading || !dropdownOption ? (
+        {dropdownError || (!dropdownLoading && !dropdownOption) ? (
+          <div className="p-6 text-center" role="alert">
+            <p>Unable to load the registration options.</p>
+            <Button type="button" variant="outline" onClick={() => void retryDropdowns()}>Retry</Button>
+          </div>
+        ) : dropdownLoading ? (
           <Card className="min-h-[400px] flex items-center justify-center">
             <LoadingSpinner />
           </Card>
@@ -252,7 +260,11 @@ export function Users() {
             {/* Step Form Content */}
             <CardContent className="p-4 sm:p-6">
               <motion.form
-                onSubmit={form.handleSubmit(onSubmit)}
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (currentStep === 3 && !disabled) void form.handleSubmit(onSubmit)(event);
+                }}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
@@ -282,6 +294,7 @@ export function Users() {
 
                 {currentStep === 3 && (
                   <LoginDetailsStep
+                    allowRemark
                     form={form}
                     prevStep={prevStep}
                     disabled={disabled}
