@@ -1,5 +1,5 @@
 import React from "react";
-import { Controller, type Control, type UseFormRegisterReturn } from "react-hook-form";
+import { Controller, type Control } from "react-hook-form";
 
 interface CheckboxFieldProps {
   control?: Control<any>;

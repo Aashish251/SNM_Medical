@@ -85,7 +85,7 @@ export function HeaderProfileDropdown({
                 key={link.href}
                 onClick={() =>
                   navigate(
-                    handleNavigate(link.href ?? "", authUserType, userId ? String(userId) : ""),
+                    handleNavigate(link.href ?? "", authUserType),
                     { state: { userId } }
                   )
                 }

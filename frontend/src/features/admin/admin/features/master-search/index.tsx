@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell } from "lucide-react";
 import { Header } from "@admin/components/layout/header";
 import { Main } from "@admin/components/layout/main";
 import { ProfileDropdown } from "@admin/components/profile-dropdown";
 import { Search } from "@admin/components/search";
 import { ThemeSwitch } from "@admin/components/theme-switch";
-import { Button } from "@admin/components/ui/button";
 import { ROUTE_ADMIN_DASHBOARD } from "@admin/constants/routePaths";
 import { normalizeApiError } from "@shared/api/errors";
 import { MasterSearchProvider } from "./components/master-search-provider";
@@ -61,6 +59,7 @@ export function MasterSearch() {
 
   const {
     users,
+    statistics,
     totalRecords,
     isFetching,
     isError,
@@ -110,24 +109,6 @@ export function MasterSearch() {
     setRowSelection({});
     setSortState({ column: "regId", direction: "DESC" });
   };
-
-  // Calculate dynamic stat counts
-  const { activeCount, pendingCount } = useMemo(() => {
-    if (!users.length) return { activeCount: 0, pendingCount: 0 };
-    const approvedInPage = users.filter((user) => user.status === "approved").length;
-
-    const ratio = approvedInPage / users.length;
-    const active =
-      totalRecords <= users.length
-        ? approvedInPage
-        : Math.round(totalRecords * ratio);
-    const pending = Math.max(0, totalRecords - active);
-
-    return {
-      activeCount: active,
-      pendingCount: pending,
-    };
-  }, [users, totalRecords]);
 
   useEffect(() => {
     if (!hasSearched) return;
@@ -203,11 +184,7 @@ export function MasterSearch() {
         </div>
 
         {/* 1. Stat Summary Cards & Quote Banner */}
-        <MasterSearchStats
-          totalUsers={hasSearched ? totalRecords : 0}
-          activeUsers={hasSearched ? activeCount : 0}
-          pendingUsers={hasSearched ? pendingCount : 0}
-        />
+        <MasterSearchStats statistics={statistics} hasSearched={hasSearched} />
 
         {/* 2. Inline Collapsible "Filter User" Card */}
         <MasterSearchFilterCard

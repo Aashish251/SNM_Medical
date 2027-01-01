@@ -271,6 +271,14 @@ export function createMasterSearchColumns({
         const user = row.original;
         const isApproved = user.status === "approved";
 
+        if (user.status === "deleted") {
+          return (
+            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+              Deleted
+            </span>
+          );
+        }
+
         if (isApproved) {
           return (
             <span className="inline-flex items-center rounded-md border border-emerald-200/90 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">

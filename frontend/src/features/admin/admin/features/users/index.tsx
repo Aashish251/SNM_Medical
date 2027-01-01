@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@admin/components/layout/header";
@@ -7,7 +7,6 @@ import { ProfileDropdown } from "@admin/components/profile-dropdown";
 import { Search } from "@admin/components/search";
 import { ThemeSwitch } from "@admin/components/theme-switch";
 import { Button } from "@admin/components/ui/button";
-import { Badge } from "@admin/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -29,7 +28,7 @@ import {
 } from "@widgets/registration-wizard";
 import { useCheckRegistrationAvailabilityMutation, useRegisterUserMutation } from "@features/register/services";
 import { createRegistrationFormData } from "@entities/registration";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { trimFormValues } from "@shared/lib/formValidation";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
@@ -41,7 +40,6 @@ import {
   ClipboardList,
   CheckCircle2,
   CalendarClock,
-  Sparkles,
   RotateCcw,
 } from "lucide-react";
 

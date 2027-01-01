@@ -152,11 +152,11 @@ export function DashboardOverviewTab({
             change="Active passes authorized"
           />
           <DashboardStatCard
-            label="Active Medical Staff"
+            label="Registered Medical Staff"
             value={totalStaffCount}
             icon={Stethoscope}
             color="#0EA5E9"
-            change={apiDeptStats ? `Across ${departments.length} departments` : undefined}
+            change="Includes pending approvals"
           />
           <DashboardStatCard
             label="Blood Donation Camps"
@@ -180,8 +180,10 @@ export function DashboardOverviewTab({
       {/* Department Staff Information */}
       <section className="space-y-4">
         <SectionHeader
-          title="Staff Information"
-          description="Department-wise active staff count across Medical Seva units."
+          title="Registrations by Department"
+          description={apiDeptStats
+            ? `Registrations assigned to ${departments.length} departments across all roles.`
+            : "Registrations with a department assignment across all roles."}
         />
         <div className="grid grid-cols-2 gap-3 @md/content:grid-cols-3 @3xl/content:grid-cols-4 @6xl/content:grid-cols-6">
           {departments.map((dept) => (

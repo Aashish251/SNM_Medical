@@ -61,7 +61,7 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
               Department Utilization
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
-              Staff distribution ranked across active departments
+              Departments ranked by assigned registrations
             </CardDescription>
           </div>
           <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
@@ -119,11 +119,11 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
               Department Distribution
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
-              Percentage share of active staff by department
+              Share of assigned registrations by department
             </CardDescription>
           </div>
           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
-            {totalStaff} Total Staff
+            {totalStaff} Assigned Registrations
           </span>
         </CardHeader>
         <CardContent className="pt-2">

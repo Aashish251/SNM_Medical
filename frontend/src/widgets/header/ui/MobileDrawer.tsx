@@ -18,7 +18,6 @@ export function MobileDrawer({
   handleLogout,
   isAuthenticated,
   openDropdown,
-  loggedInUserDetailsId,
   authUserType,
   toggleDropdown,
 }: MobileDrawerProps) {
@@ -82,11 +81,7 @@ export function MobileDrawer({
                 ) : (
                   <Link
                     key={link.href ?? index}
-                    to={handleNavigate(
-                      link.href ?? "",
-                      authUserType,
-                      loggedInUserDetailsId ? String(loggedInUserDetailsId) : ""
-                    )}
+                    to={handleNavigate(link.href ?? "", authUserType)}
                     className="block px-4 py-3 hover:bg-purple-600/30 transition"
                     onClick={onClose}
                   >

@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "framer-motion";
 import { SNM_WEBSITE_LOGO } from "@assets/index";
 import { useLoginForm } from "./hooks/useLoginForm";

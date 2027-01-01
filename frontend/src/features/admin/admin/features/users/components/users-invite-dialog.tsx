@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { MailPlus, Send } from "lucide-react";
 import { showSubmittedData } from "@admin/lib/show-submitted-data";
-import { isValidEmail, validationRules, trimFormValues } from "@admin/lib/form-validation";
+import { validationRules, trimFormValues } from "@admin/lib/form-validation";
 import { Button } from "@admin/components/ui/button";
 import {
   Dialog,

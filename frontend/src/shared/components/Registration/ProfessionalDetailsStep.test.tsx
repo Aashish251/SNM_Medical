@@ -101,6 +101,21 @@ describe("ProfessionalDetailsStep required field validation", () => {
     expect(input.value).toBe("59.99");
   });
 
+  it("shows saved string IDs as labels and clears only the selected field", () => {
+    render(
+      <TestWrapper
+        nextStep={vi.fn()}
+        initialValues={{ qualificationId: "1", departmentId: "10" }}
+      />
+    );
+
+    expect(screen.getByText("MBBS")).toBeDefined();
+    expect(screen.getByText("Cardiology")).toBeDefined();
+    fireEvent.click(screen.getAllByRole("button", { name: "clear selection" })[0]);
+    expect(screen.getByText("Select qualification")).toBeDefined();
+    expect(screen.getByText("Cardiology")).toBeDefined();
+  });
+
   it("renders all four required fields with required indicators", () => {
     const nextStep = vi.fn().mockResolvedValue(true);
     render(<TestWrapper nextStep={nextStep} />);

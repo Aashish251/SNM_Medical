@@ -7,6 +7,7 @@ import {
   useGetChangeStatusMutation,
   useGetChangeUsersRoleMutation,
   useMasterSearchQuery,
+  masterSearchFilterKey,
   type MasterSearchPayload,
 } from "@shared/services/masterSearchApi";
 import {
@@ -30,6 +31,7 @@ export function useAdminMasterSearchActions({
   skip = false,
 }: UseAdminMasterSearchActionsParams) {
   const {
+    data: lastSearch,
     currentData: masterSearchData,
     isFetching,
     isLoading,
@@ -49,10 +51,11 @@ export function useAdminMasterSearchActions({
     return masterSearchData.data.map(toMasterSearchUser);
   }, [masterSearchData?.data]);
 
-  const totalRecords =
-    masterSearchData?.pagination?.totalRecords ??
-    masterSearchData?.total ??
-    users.length;
+  const sameFilters = lastSearch?.filterKey === masterSearchFilterKey(searchPayload);
+  const statistics = skip ? undefined : masterSearchData?.statistics ??
+    (isFetching && sameFilters ? lastSearch?.statistics : undefined);
+  const totalRecords = statistics?.totalUsers ?? masterSearchData?.pagination?.totalRecords ??
+    masterSearchData?.total ?? 0;
 
   const roleForm = useForm<MasterSearchRoleFormValues>({
     mode: "onBlur",
@@ -144,6 +147,7 @@ export function useAdminMasterSearchActions({
 
   return {
     users,
+    statistics,
     totalRecords,
     isFetching,
     isLoading,

@@ -1,5 +1,5 @@
 import { baseApi } from "@shared/api/baseApi";
-import { LoginRequest, LoginResponse } from "../type";
+import type { LoginRequest, LoginResponse } from "../type";
 
 export const loginApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({

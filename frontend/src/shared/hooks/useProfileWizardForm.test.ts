@@ -11,7 +11,7 @@ describe("useProfileWizardForm integration", () => {
     const setCurrentStep = vi.fn();
     const trigger = vi.fn().mockResolvedValue(false);
 
-    const makeNextStep = (currentStep: number) => async (skipValidation: boolean | unknown = false) => {
+    const nextStep = async (skipValidation: unknown = false) => {
       if (skipValidation === true) {
         setCurrentStep((s: number) => s + 1);
         return true;
@@ -23,8 +23,6 @@ describe("useProfileWizardForm integration", () => {
       }
       return false;
     };
-
-    const nextStep = makeNextStep(2);
 
     // Calling with MouseEvent / object must NOT skip validation
     const fakeEvent = { type: "click", preventDefault: () => {} };

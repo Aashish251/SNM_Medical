@@ -70,10 +70,19 @@ export interface User {
   certificateDocPath?: string;
 }
 
+export interface MasterSearchStatistics {
+  totalUsers: number;
+  activeUsers: number;
+  pendingUsers: number;
+  deletedUsers: number;
+}
+
 export interface SearchResponse {
-  status: boolean;
+  success: boolean;
+  status?: boolean;
   message: string;
   data: User[];
+  statistics: MasterSearchStatistics;
   total?: number;
   pagination?: {
     current: number;

@@ -1,5 +1,5 @@
 import React from "react";
-import { UseFormRegisterReturn, FieldError } from "react-hook-form";
+import type { UseFormRegisterReturn, FieldError } from "react-hook-form";
 import { Label } from "@shared/components/ui/label";
 import { Input } from "@shared/components/ui/input";
 import { cn } from "@shared/lib/utils";

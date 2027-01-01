@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { STEPS, requiredFields } from "@shared/config/common";
 import { useRegistrationForm } from "./hooks/useRegistrationForm";
@@ -11,7 +11,7 @@ import {
 import { useRegisterUserMutation } from "./services";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import LoadingSpinner from "@shared/components/LoadingSpinner";

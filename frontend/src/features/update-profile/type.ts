@@ -1,4 +1,4 @@
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 
 
 export interface GetUserProfileResponse {

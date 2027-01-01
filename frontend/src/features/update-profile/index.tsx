@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { STEPS } from "@shared/config/common";
 import { useUpdateProfileForm } from "./hooks/useUpdateProfileForm";
@@ -15,11 +15,11 @@ import {
 import toast from "react-hot-toast";
 import { useNavigate, useLocation, useMatch } from "react-router-dom";
 import { Header } from "@admin/components/layout/header";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import { useSelector } from "react-redux";
-import { RootState } from "@app/store";
+import type { RootState } from "@app/store";
 import LoadingSpinner from "@shared/components/LoadingSpinner";
 import { createUpdateProfileFormData } from "@entities/registration";
 import {

@@ -92,9 +92,9 @@ export function DashboardAnalyticsTab({
         />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <AnalyticsStatCard
-            label="Total Active Staff"
+            label="Registered Medical Staff"
             value={summary?.medicalStaff ?? unavailable}
-            change="Registered medical staff"
+            change="Includes pending approvals"
             icon={Users}
             color="#2563EB"
           />
@@ -126,7 +126,7 @@ export function DashboardAnalyticsTab({
       <section className="space-y-4">
         <SectionHeader
           title="Department Analytics"
-          description="Interactive breakdown of staff allocation and resource utilization."
+          description="Registrations with a department assignment across all roles."
         />
         <DepartmentCharts departmentStats={departmentStats} />
       </section>

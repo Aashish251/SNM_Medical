@@ -1,6 +1,45 @@
 const { promisePool } = require('../config/database');
 const logger = require('../utils/logger');
 
+// mysql2 can return BIGINT counts as strings. Never infer totals from a page.
+function readCount(value) {
+  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error('Invalid Master Search statistics returned by the stored procedure');
+  }
+  return value;
+}
+
+// The pre-migration procedure returns only rows and a mysql2 result header.
+// Keep search and export working during rollout and after a database rollback.
+// The upgraded procedure never takes this path.
+async function legacySearchCounts(connection, filters) {
+  const [searchKey, ...idsAndFlags] = filters;
+  const columns = ['department_id', 'qualification_id', 'sewa_location_id',
+    'city_id', 'state_id', 'is_present', 'pass_entry'];
+  const conditions = [];
+  const values = [];
+  if (searchKey !== '') {
+    conditions.push('(CAST(reg_id AS CHAR) LIKE ? OR full_name LIKE ? OR mobile_no LIKE ? OR email LIKE ?)');
+    values.push(...Array(4).fill('%' + searchKey + '%'));
+  }
+  columns.forEach((column, index) => {
+    if (idsAndFlags[index] != null) {
+      conditions.push(column + ' = ?');
+      values.push(idsAndFlags[index]);
+    }
+  });
+  const [[counts]] = await connection.query(
+    `SELECT COUNT(*) AS TOTAL_RECORDS,
+            COUNT(CASE WHEN is_approved = 1 AND is_deleted = 0 THEN 1 END) AS ACTIVE_USERS,
+            COUNT(CASE WHEN is_approved = 0 AND is_deleted = 0 THEN 1 END) AS PENDING_USERS,
+            COUNT(CASE WHEN is_deleted = 1 THEN 1 END) AS DELETED_USERS
+       FROM registration_tbl${conditions.length ? ' WHERE ' + conditions.join(' AND ') : ''}`,
+    values
+  );
+  return counts;
+}
+
 exports.masterSearch = async ({
   searchKey = null,
   departmentId = null,
@@ -16,95 +55,39 @@ exports.masterSearch = async ({
   sortOrder = 'ASC'
 }) => {
   let connection;
+  let transaction = false;
   const normalizedPage = Math.max(Number.parseInt(page, 10) || 1, 1);
   const normalizedLimit = Math.max(Number.parseInt(limit, 10) || 10, 1);
 
   try {
     connection = await promisePool.getConnection();
 
-    //  Call SP with 10 parameters (as per your definition)
+    // The aggregate and the page must see the same snapshot during approvals.
+    // SET TRANSACTION applies only to the next transaction on this connection.
+    await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    await connection.beginTransaction();
+    transaction = true;
+    const filters = [searchKey ?? '', departmentId, qualificationId, sewaLocationId,
+      cityId, stateId, isPresent, passEntry];
     const [resultSets] = await connection.query(
       'CALL sp_master_search(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        searchKey,
-        departmentId,
-        qualificationId,
-        sewaLocationId,
-        cityId,
-        stateId,
-        isPresent,
-        passEntry,
-        normalizedPage,
-        normalizedLimit
-      ]
+      [...filters, normalizedPage, normalizedLimit]
     );
 
-    /**
-     *  MySQL returns 2 result sets from your SP:
-     *  - resultSets[0] → actual paginated data
-     *  - resultSets[1] → total count (from SELECT FOUND_ROWS())
-     */
-    const results = resultSets[0] || [];
-    const totalCountRow = resultSets[1]?.[0] || {};
-    let totalRecords = Number(
-      totalCountRow.TOTAL_RECORDS ??
-      totalCountRow.totalRecords ??
-      totalCountRow.total_records ??
-      totalCountRow.count
-    );
+    const [results, summary] = resultSets;
+    const legacy = resultSets.length === 2 && !Array.isArray(summary) && summary?.affectedRows != null;
+    const counts = legacy ? await legacySearchCounts(connection, filters) : summary?.[0];
+    const statistics = {
+      totalUsers: readCount(counts?.TOTAL_RECORDS),
+      activeUsers: readCount(counts?.ACTIVE_USERS),
+      pendingUsers: readCount(counts?.PENDING_USERS),
+      deletedUsers: readCount(counts?.DELETED_USERS),
+    };
+    const totalRecords = statistics.totalUsers;
+    await connection.commit();
+    transaction = false;
 
-    // Determine total records
-    if (!totalRecords && totalRecords !== 0) {
-      // Fast path: if on page 1 and fewer results than page limit, total is exact results length
-      if (normalizedPage === 1 && results.length < normalizedLimit) {
-        totalRecords = results.length;
-      } else {
-        // Lean COUNT query directly on registration_tbl without any redundant table joins
-        const countParams = [];
-        let countQuery = `SELECT COUNT(1) as total FROM registration_tbl r WHERE 1=1`;
-        
-        if (searchKey) {
-          countQuery += ` AND (CAST(r.reg_id AS CHAR) LIKE ? OR r.full_name LIKE ? OR r.mobile_no LIKE ? OR r.email LIKE ?)`;
-          const likeKey = `%${searchKey}%`;
-          countParams.push(likeKey, likeKey, likeKey, likeKey);
-        }
-        if (departmentId !== null && departmentId !== undefined) {
-          countQuery += ` AND r.department_id = ?`;
-          countParams.push(departmentId);
-        }
-        if (qualificationId !== null && qualificationId !== undefined) {
-          countQuery += ` AND r.qualification_id = ?`;
-          countParams.push(qualificationId);
-        }
-        if (sewaLocationId !== null && sewaLocationId !== undefined) {
-          countQuery += ` AND r.sewa_location_id = ?`;
-          countParams.push(sewaLocationId);
-        }
-        if (cityId !== null && cityId !== undefined) {
-          countQuery += ` AND r.city_id = ?`;
-          countParams.push(cityId);
-        }
-        if (stateId !== null && stateId !== undefined) {
-          countQuery += ` AND r.state_id = ?`;
-          countParams.push(stateId);
-        }
-        if (isPresent !== null && isPresent !== undefined) {
-          countQuery += ` AND r.is_present = ?`;
-          countParams.push(isPresent);
-        }
-        if (passEntry !== null && passEntry !== undefined) {
-          countQuery += ` AND r.pass_entry = ?`;
-          countParams.push(passEntry);
-        }
-
-        const [[countResult]] = await connection.query(countQuery, countParams);
-        totalRecords = Number(countResult?.total) || results.length;
-      }
-    }
-
-    totalRecords = Number(totalRecords) || results.length;
-
-    //  Convert column names to camelCase
+    // Convert column names to camelCase
     const formattedResults = results.map((row) => {
       const formatted = {};
       Object.keys(row).forEach((key) => {
@@ -133,7 +116,7 @@ exports.masterSearch = async ({
       totalRecords
     };
 
-    //  Optional: apply frontend sorting (if MySQL doesn’t do it)
+    // Keep the existing page sort independent of the filtered counts.
     formattedResults.sort((a, b) => {
       const rawA = a?.[sortBy];
       const rawB = b?.[sortBy];
@@ -154,9 +137,13 @@ exports.masterSearch = async ({
 
     return {
       data: formattedResults,
-      pagination
+      pagination,
+      statistics
     };
   } catch (error) {
+    if (transaction) {
+      try { await connection.rollback(); } catch { connection.destroy(); connection = null; }
+    }
     logger.error('Master Search Service Error', { error: error.message, stack: error.stack });
     throw error;
   } finally {

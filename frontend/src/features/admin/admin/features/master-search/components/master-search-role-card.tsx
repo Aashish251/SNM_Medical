@@ -41,7 +41,6 @@ export function MasterSearchRoleCard({
   onSubmit,
   isUpdatingRole,
   selectedCount,
-  isDeleteSelected,
   sewaLocationOptions,
 }: MasterSearchRoleCardProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);

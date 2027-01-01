@@ -18,7 +18,6 @@ import {
 } from "@admin/components/ui/dropdown-menu";
 import { ROUTE_ADMIN_PROFILE_EDIT } from "@admin/constants/routePaths";
 import { ROUTE_ADMIN_PROFILE } from "@admin/constants/routePaths";
-import { useAppSelector } from "@app/store/hooks";
 import type { MasterSearchUser } from "../types";
 import { openDocumentView } from "@shared/utils/documentHelper";
 
@@ -43,8 +42,6 @@ export function MasterSearchCards({
   isApproving,
   hasSearched = true,
 }: MasterSearchCardsProps) {
-  const currentUserId = useAppSelector((state) => state.auth.userDetails?.id);
-
   const toggleSelect = (id: string, selected: boolean) => {
     onRowSelectionChange((prev) => ({
       ...prev,
@@ -96,7 +93,11 @@ export function MasterSearchCards({
                   }
                   className="border-slate-300"
                 />
-                {isApproved ? (
+                {user.status === "deleted" ? (
+                  <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                    Deleted
+                  </span>
+                ) : isApproved ? (
                   <span className="inline-flex items-center rounded-md border border-emerald-200/90 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                     Approved
                   </span>

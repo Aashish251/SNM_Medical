@@ -161,11 +161,12 @@ export function MasterSearchTable({
   });
 
   useEffect(() => {
+    if (isFetching || !hasSearched) return;
     const maxPage = Math.max(1, Math.ceil(totalRecords / pageLimit) || 1);
     if (currentPage > maxPage) {
       onPageChange(maxPage);
     }
-  }, [currentPage, onPageChange, pageLimit, totalRecords]);
+  }, [currentPage, hasSearched, isFetching, onPageChange, pageLimit, totalRecords]);
 
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">

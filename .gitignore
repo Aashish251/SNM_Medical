@@ -37,6 +37,10 @@ tmp/
 # Large binary files
 *.zip
 
+# Local Master Search migrations, rollbacks and backups
+/backend/migrations/20270101-master-search/
+/output/master-search-20270101/
+
 # Generated files
 swagger-output.json
 

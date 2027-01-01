@@ -57,6 +57,29 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   onChange,
 }) => {
   const [openPopover, setOpenPopover] = useState(false);
+  const [query, setQuery] = useState("");
+  const choices = useMemo(() => {
+    const items: { label: string; value: string | number }[] = [];
+    if (!Array.isArray(options)) return items;
+    for (const option of options) {
+      if (typeof option === "string") {
+        items.push({ label: option, value: option });
+      } else {
+        const id: unknown = option[valueKey];
+        if (typeof id === "number" || typeof id === "string") {
+          items.push({ label: String(option[labelKey] ?? ""), value: id });
+        }
+      }
+    }
+    return items;
+  }, [options, labelKey, valueKey]);
+
+  const filteredOptions = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return search
+      ? choices.filter((item) => item.label.toLowerCase().includes(search))
+      : choices;
+  }, [choices, query]);
 
   return (
     <div className="space-y-2">
@@ -78,85 +101,56 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             // eslint-disable-next-line react-hooks/exhaustive-deps
           }, [value]);
 
-          // local query state to filter options
-          const [query, setQuery] = useState("");
-
-          // compute filtered options memoized for performance
-          const filteredOptions = useMemo(() => {
-            if (!Array.isArray(options)) return [];
-            if (!query) return options;
-            const q = String(query).trim().toLowerCase();
-            return options.filter((opt) =>
-              String(opt[labelKey]).toLowerCase().includes(q)
-            );
-          }, [options, labelKey, query]);
-
-          // find selected option (safe)
           const selectedOption =
-            Array.isArray(options) && field.value !== undefined && field.value !== ""
-              ? options.find((opt) => opt[valueKey] === field.value) ?? null
+            field.value != null && field.value !== ""
+              ? choices.find((item) => String(item.value) === String(field.value))
               : null;
 
           // when selection changes, call optional onChange prop
-          const handleSelect = (val: any) => {
+          const handleSelect = (val: string | number) => {
             field.onChange(val);
             if (onChange) onChange(val);
             setOpenPopover(false);
             setQuery("");
           };
 
-          const handleClear = (e?: React.MouseEvent) => {
-            e?.stopPropagation();
-            field.onChange("");
-            if (onChange) onChange("");
-            setQuery("");
-            // keep popover closed
-            setOpenPopover(false);
-          };
+          const showClear = allowClear && selectedOption && !disabled;
 
           return (
             <>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
-                <PopoverTrigger asChild>
-                  <div className="relative">
+                <div className="relative">
+                  <PopoverTrigger asChild>
                     <Button
+                      id={name}
                       variant="outline"
                       role="combobox"
                       disabled={disabled}
                       aria-expanded={openPopover}
                       aria-controls={`${name}-listbox`}
                       aria-haspopup="listbox"
-                      className={`w-full justify-between text-sm font-medium text-gray-700 ${disabled ? "opacity-50 pointer-events-none" : ""
-                        }`}
+                      className={`w-full justify-between text-sm font-medium text-gray-700 ${showClear ? "pr-9" : ""}`}
                       type="button"
-                      onClick={() => !disabled && setOpenPopover((s) => !s)}
                     >
                       <span className="truncate">
-                        {selectedOption ? selectedOption[labelKey] : placeholder}
+                        {selectedOption ? selectedOption.label : placeholder}
                       </span>
 
-                      <div className="ml-2 flex items-center gap-2">
-
-
-                        {/* simple caret */}
-                        <ChevronDown className="h-4 w-4 font-medium" />
-
-                        {/* clear button shown only when something is selected and allowClear */}
-                        {allowClear && selectedOption && !disabled && (
-                          <button
-                            type="button"
-                            aria-label="clear selection"
-                            onClick={handleClear}
-                            className="text-gray-400 hover:text-gray-600 -mr-1"
-                            title="Clear"
-                          >
-                            &#x2715;
-                          </button>
-                        )}
-                      </div>
+                      <ChevronDown className="h-4 w-4 font-medium" />
                     </Button>
-                  </div>
-                </PopoverTrigger>
+                  </PopoverTrigger>
+                  {showClear && (
+                    <button
+                      type="button"
+                      aria-label="clear selection"
+                      onClick={() => handleSelect("")}
+                      className="absolute inset-y-0 right-1 px-2 text-gray-400 hover:text-gray-600"
+                      title="Clear"
+                    >
+                      &#x2715;
+                    </button>
+                  )}
+                </div>
 
                 <PopoverContent
                   className="w-full p-0 max-h-72 overflow-hidden"
@@ -170,18 +164,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       aria-label={`Search ${label}`}
                     />
                     <CommandList id={`${name}-listbox`}>
-                      {Array.isArray(filteredOptions) && filteredOptions.length > 0 ? (
+                      {filteredOptions.length > 0 ? (
                         filteredOptions.map((item) => (
                           <CommandItem
-                            className={`text-sm font-medium text-gray-700 hover:text-grey-900 truncate ${selectedOption && item[valueKey] === selectedOption[valueKey]
+                            className={`text-sm font-medium text-gray-700 hover:text-grey-900 truncate ${item === selectedOption
                               ? "bg-gray-100"
                               : ""
                               }`}
-                            key={String(item[valueKey])}
-                            value={String(item[labelKey])?.toLowerCase()}
-                            onSelect={() => handleSelect(item[valueKey])}
+                            key={String(item.value)}
+                            value={item.label.toLowerCase()}
+                            onSelect={() => handleSelect(item.value)}
                           >
-                            {item[labelKey]}
+                            {item.label}
                           </CommandItem>
                         ))
                       ) : (

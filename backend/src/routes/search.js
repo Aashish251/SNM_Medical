@@ -7,7 +7,7 @@ const searchController = require('../controllers/searchController');
 router.post('/master',
   /* #swagger.tags = ['Search']
      #swagger.summary = 'Master search'
-     #swagger.description = 'Perform a master search with filters and pagination. Returns paginated user data.'
+     #swagger.description = 'Returns paged users, total, pagination and statistics (totalUsers, activeUsers, pendingUsers, deletedUsers) for all matching registrations.'
      #swagger.security = [{ "bearerAuth": [] }]
      #swagger.parameters['body'] = {
        in: 'body',

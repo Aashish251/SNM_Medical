@@ -61,7 +61,7 @@ export function StaffOverviewCard({
           </div>
           {percentage !== undefined && (
             <div className="text-[10px] text-muted-foreground">
-              {percentage}% of staff
+              {percentage}% of assigned users
             </div>
           )}
         </div>

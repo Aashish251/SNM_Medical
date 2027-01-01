@@ -1,4 +1,4 @@
-import React, { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import { Route } from "react-router-dom";
 import ProtectedRoute from "@routes/ProtectedRoute";
 import { getRouteMeta, type RouteMeta } from "./routeMeta";

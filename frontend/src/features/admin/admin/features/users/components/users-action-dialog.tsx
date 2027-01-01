@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { showSubmittedData } from "@admin/lib/show-submitted-data";
-import { isValidEmail, validatePassword, validationRules, trimFormValues } from "@admin/lib/form-validation";
+import { validatePassword, validationRules, trimFormValues } from "@admin/lib/form-validation";
 import { Button } from "@admin/components/ui/button";
 import {
   Dialog,

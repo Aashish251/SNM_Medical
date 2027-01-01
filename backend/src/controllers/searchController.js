@@ -4,22 +4,15 @@ const logger = require('../utils/logger');
 
 exports.masterSearch = async (req, res) => {
   try {
-    const result = await searchService.masterSearch(req.body);
-    const data = result?.data || [];
-    const pagination = result?.pagination || {
-      current: req.body.page || 1,
-      total: 1,
-      pageSize: req.body.limit || 10,
-      count: data.length,
-      totalRecords: data.length
-    };
+    const { data, pagination, statistics } = await searchService.masterSearch(req.body);
 
     res.status(200).json({
       success: true,
       message: `Found ${pagination.totalRecords} record(s)`,
       data,
       total: pagination.totalRecords,
-      pagination
+      pagination,
+      statistics
     });
   } catch (error) {
     logger.error('Master Search Error', { requestId: req.id });
