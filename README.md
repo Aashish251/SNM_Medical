@@ -1,547 +1,184 @@
-# 🏥 SNM Medical Management System
+# SNM Medical Management System
 
-![Node.js](https://img.shields.io/badge/Node.js-v18+-green)
-![MySQL](https://img.shields.io/badge/MySQL-8.0+-blue)
-![Express](https://img.shields.io/badge/Express.js-4.x-lightgrey)
-![React](https://img.shields.io/badge/React-18+-61dafb)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue)
-![Redux](https://img.shields.io/badge/Redux-Toolkit-764abc)
+SNM Medical supports Sant Nirankari Mission's Medical Sewa programme. Volunteers can register and manage their profiles. Medical staff and administrators use the portals to coordinate duties, review registrations, track patient visits and prepare reports.
 
-A comprehensive medical management system for Sant Nirankari Mission, featuring secure authentication, role-based access control, staff management, duty chart tracking, and advanced administrative capabilities.
+[Local setup](#local-setup) · [Check the installation](#check-the-installation) · [Development commands](#development-commands) · [API reference](#api-reference) · [Website Content](#website-content) · [Troubleshooting](#troubleshooting)
 
-## 📋 Table of Contents
+| Area | Entry point | Main tasks |
+| --- | --- | --- |
+| Public website | `/`, `/register`, `/login` | Read event information, explore health camps and blood donation drives, register or sign in |
+| Medical staff | `/ms-admin/dashboard` | View duty charts, search registrations and access reports |
+| Administrator portal | `/admin/dashboard` | Review attendance and department totals, approve registrations, manage patients and maintain master data |
+| Website Content | `/admin/content` | Preview, save and publish changes to the website |
 
-- [Features](#-features)
-- [Tech Stack](#️-tech-stack)
-- [Prerequisites](#-prerequisites)
-- [Installation](#-installation)
-- [Configuration](#️-configuration)
-- [Database Setup](#️-database-setup)
-- [API Endpoints](#-api-endpoints)
-- [Project Structure](#-project-structure)
-- [Usage](#-usage)
-- [Security](#-security)
-- [Troubleshooting](#-troubleshooting)
-- [Contributing](#-contributing)
-- [License](#-license)
+## Local setup
 
-## ✨ Features
+Use Node.js 24, npm and Git. The [frontend](frontend/package.json) uses React 19, TypeScript, Vite 7, React Router 7, Redux Toolkit, RTK Query and Tailwind CSS 4. The [backend](backend/package.json) uses Express 5 and mysql2.
 
-### 🔐 User Authentication & Authorization
+**Before starting the API**, obtain access to a TLS-enabled MySQL 8 development database with the application's tables, reference data and stored procedures. The repository does not include a complete database dump or setup script. An empty schema will pass the connection check but cannot serve application requests. Use development credentials and synthetic data.
 
-- Secure JWT-based authentication
-- Role-based access control (Admin, Medical Staff)
-- Password hashing with bcrypt
-- Protected routes and API endpoints
+### 1. Install dependencies
 
-### 👥 User Management
+If you already have a checkout, start in its root directory and run the two `npm ci` commands. Each package has its own lockfile.
 
-- Staff registration with profile images
-- Qualification and department assignment
-- Profile management with file uploads
-- Role and permission management
-
-### 📊 Administrative Features
-
-- Comprehensive admin dashboard
-- Master search functionality
-- User role management
-- Detailed reporting system
-- Statistical analysis and visualization
-
-### 📋 Duty Management
-
-- Interactive duty chart system
-- Staff presence tracking
-- Pass entry management
-- Location-based assignment
-
-### 🏢 Department Features
-
-- Department management
-- Qualification tracking
-- Location management
-- State and city organization
-
-### 📱 User Interface
-
-- Responsive design for all devices
-- Modern and intuitive interface
-- Real-time updates
-- Form validation
-- Interactive data tables
-- Advanced filtering and sorting
-
-## 🛠️ Tech Stack
-
-### Backend Architecture
-
-- **Runtime**: Node.js (v18+)
-- **Framework**: Express.js
-- **Database**: MySQL 8.0+
-- **Authentication**: JWT
-- **API Documentation**: Swagger
-- **Security**:
-  - Helmet (HTTP headers)
-  - CORS protection
-  - Rate limiting
-  - XSS protection
-
-### Frontend Development
-
-- **Framework**: React 18+ with TypeScript
-- **State Management**: Redux Toolkit + RTK Query
-- **Routing**: React Router v6
-- **Styling**:
-  - Tailwind CSS
-  - Shadcn UI Components
-- **Form Handling**: React Hook Form
-- **Data Fetching**: Axios
-
-### Development Tools
-
-- TypeScript
-- ESLint
-- Prettier
-- Husky (Git hooks)
-- Docker (containerization)
-- Git (version control)
-
-## 📦 Prerequisites
-
-- Node.js 24 LTS (verified locally with 24.19.0)
-- MySQL 8.0 or higher
-- npm with the committed lockfiles
-- Git
-
-## 🚀 Installation
-
-### 1. Clone the Repository
-
-```bash
+```sh
 git clone https://github.com/Aashish251/SNM_Medical.git
 cd SNM_Medical
+npm --prefix backend ci
+npm --prefix frontend ci
 ```
 
-### 2. Backend Setup
+### 2. Configure the backend
 
-```bash
-# Navigate to backend directory
-cd backend
+Create or update `backend/.env`. Replace the example host, account and schema with your development values. The PowerShell example in step 4 supplies `DB_PASSWORD` and `JWT_SECRET` for the current terminal session.
 
-# Install dependencies
-npm ci
-
-# Obtain development-only configuration and an initialized disposable MySQL schema
-# from the application owner. The repository does not supply the SQL procedures
-# or a backend .env.example. Use the development database for local startup.
-
-# Start the server
-npm run dev
-```
-
-### 3. Frontend Setup
-
-```bash
-# Navigate to frontend directory
-cd frontend
-
-# Install dependencies
-npm ci
-
-# Set VITE_API_BASE_URL to the local backend in your development environment.
-# Start the development server
-npm run dev
-```
-
-## ⚙️ Configuration
-
-### Backend Environment Variables (.env)
-
-```env
-# Server Configuration
-PORT=5000
+```dotenv
 NODE_ENV=development
-
-# Database Configuration
-DB_HOST=localhost
-DB_USER=your_username
-DB_PASSWORD=your_password
-DB_NAME=snm_medical
-
-# JWT Configuration
-JWT_SECRET=<generate-a-unique-secret-outside-version-control>
-JWT_EXPIRES_IN=24h
-
-# File Upload Configuration
-UPLOAD_DIR=uploads
-MAX_FILE_SIZE=5242880
-```
-
-### Frontend Environment Variables (.env)
-
-```env
-VITE_API_URL=http://localhost:5000
-VITE_APP_ENV=development
-```
-
-````
-
-### 3. Frontend Setup
-
-```bash
-# Navigate to frontend directory
-cd ../frontend
-
-# Install dependencies
-npm ci
-
-# Create environment file
-cp .env.local.example .env.local
-
-# Edit .env.local with your API URL
-````
-
-## ⚙️ Configuration
-
-### Backend Environment Variables
-
-Create a `.env` file in the `backend` directory:
-
-```env
-# Server Configuration
 PORT=5000
-NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
 
-# Database Configuration (MySQL)
-DB_HOST=localhost
-DB_USER=snm_app
-DB_PASSWORD=your_actual_mysql_password
-DB_NAME=snm_dispensary
+DB_HOST=mysql.example.test
 DB_PORT=3306
-
-# JWT Configuration
-JWT_SECRET=<generate-a-unique-secret-outside-version-control>
-JWT_EXPIRES_IN=24h
-
-# Email Configuration (for password reset functionality)
-EMAIL_SERVICE=gmail
-EMAIL_USER=your_email@gmail.com
-EMAIL_APP_PASSWORD=your_gmail_app_password
-
-# File Upload Configuration
-UPLOAD_DIR=./uploads
-MAX_FILE_SIZE=5242880
-ALLOWED_FILE_TYPES=jpg,jpeg,png,pdf
-
-# Security Configuration
-BCRYPT_ROUNDS=12
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX_REQUESTS=100
+DB_USER=snm_dev
+DB_NAME=snm_dev
+DB_POOL_SIZE=10
 ```
 
-### Frontend Environment Variables
+The [MySQL pool](backend/src/config/database.js) verifies the server certificate and hostname, including on localhost. Use the hostname covered by the certificate. If your development server uses a private certificate authority, set `NODE_EXTRA_CA_CERTS` to the path of its trusted PEM file in the shell **before** starting Node. The current pool does not pass `DB_CA_FILE` to mysql2.
 
-Create a `.env.local` file in the `frontend` directory:
+### 3. Configure the frontend
 
-```env
+Create or update `frontend/.env.development.local` with the API origin. Omit the trailing slash and `/api` because the frontend supplies the request paths.
+
+```dotenv
 VITE_API_BASE_URL=http://localhost:5000
-VITE_API_URL=http://localhost:5000/api
-VITE_APP_ENV=development
-VITE_APP_NAME=SNM Medical System
 ```
 
----
+Vite exposes `VITE_*` values to the browser. Keep database credentials, JWT secrets and Cloudinary credentials on the backend. Never commit local environment files.
 
-## 🗄️ Database Setup
+### 4. Start both services
 
-### 1. Create Database
+Open two terminals in the repository root. In **terminal 1**, run the following in PowerShell to enter the database password without echoing it and generate a temporary signing secret. Skip either assignment if you already supply that value through your development environment or `backend/.env`.
 
-```sql
--- Connect to MySQL as root
-mysql -u root -p
-
--- Create database
-CREATE DATABASE IF NOT EXISTS snm_dispensary
-CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
--- Use the database
-USE snm_dispensary;
+```powershell
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Development MySQL password' -AsSecureString)).Password
+$env:JWT_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+npm --prefix backend run dev
 ```
 
-### 2. Import Tables and Stored Procedures
+The API starts listening after a successful MySQL connection and `SELECT 1`. Generating a new signing secret invalidates existing sessions. Close the terminal after stopping the API to clear the temporary environment variables.
 
-Obtain the current MySQL schema and stored procedure definitions from the application owner. Restore them only into an approved disposable development database and verify the tables and procedures below.
+In **terminal 2**, start Vite.
 
-### 3. Verify Installation
+```sh
+npm --prefix frontend run dev
+```
+
+Open [the website](http://localhost:5173/) or use the address printed by Vite. Sign in with a development account that has the appropriate role.
+
+## Check the installation
+
+| Local URL | What to check |
+| --- | --- |
+| [API health](http://localhost:5000/health) | The response includes the environment and uptime. |
+| [Database health](http://localhost:5000/api/health/db) | HTTP 200 means the connection and test query succeeded. This check does not verify tables or procedures. |
+| [Registration options](http://localhost:5000/api/registration/dropdown-data) | The response contains the reference data needed by the registration form. |
+| [Swagger UI](http://localhost:5000/api-docs/) | The generated API documentation loads. |
+
+To check the selected development schema and the Master Search procedure, run these read-only queries in a MySQL client connected to that schema.
 
 ```sql
--- Check tables
+SELECT DATABASE() AS selected_schema;
 SHOW TABLES;
-
--- Check stored procedures
-SHOW PROCEDURE STATUS WHERE Db = 'snm_dispensary';
+SELECT ROUTINE_NAME
+FROM information_schema.ROUTINES
+WHERE ROUTINE_SCHEMA = DATABASE()
+  AND ROUTINE_TYPE = 'PROCEDURE'
+  AND ROUTINE_NAME = 'sp_master_search';
 ```
 
-## 🔗 API Endpoints
+## Development commands
 
-### Authentication
+Run these commands from the repository root.
 
-| Endpoint                    | Method | Description     | Auth Required |
-| --------------------------- | ------ | --------------- | ------------- |
-| `/api/auth/login`           | POST   | User login      | No            |
-| `/api/auth/forgot-password` | POST   | Forgot password | No            |
-| `/api/auth/reset-password`  | POST   | Reset password  | No            |
+| Command | Purpose |
+| --- | --- |
+| `npm --prefix backend test` | Run Jest in a temporary copy of the backend source with synthetic database credentials. |
+| `npm --prefix frontend test` | Run the Vitest suite once. |
+| `npm --prefix frontend run test:watch` | Rerun frontend tests as files change. |
+| `npm --prefix frontend run typecheck:strict` | Check application types using `tsconfig.app.json`. |
+| `npm --prefix frontend run lint` | Run ESLint. |
+| `npm --prefix frontend run build` | Run the build type check and write the Vite build to `frontend/dist/`. |
+| `npm --prefix frontend run preview` | Serve the built frontend locally. |
+| `npm --prefix backend run generateDoc` | Regenerate `backend/src/swagger-output.json`. The backend build runs this same task. |
+| `npm --prefix backend start` | Regenerate Swagger documentation and start the API without nodemon. |
 
-### Registration
+The frontend build uses the API origin configured at build time. Check the intended environment before building. The backend start command runs the API only.
 
-| Endpoint                            | Method | Description                   | Auth Required |
-| ----------------------------------- | ------ | ----------------------------- | ------------- |
-| `/api/registration/register`        | POST   | Register new user             | No            |
-| `/api/registration/check-email`     | POST   | Check if email exists         | No            |
-| `/api/registration/dropdown-data`   | GET    | Get master data for dropdowns | No            |
-| `/api/registration/cities/:stateId` | GET    | Get cities by state ID        | No            |
+## API reference
 
-### Dashboard
+The [Express server](backend/src/server.js) mounts the [route modules](backend/src/routes/). Protected requests use an `Authorization: Bearer <token>` header. **Staff** includes medical staff and administrators.
 
-| Endpoint                 | Method | Description              | Auth Required |
-| ------------------------ | ------ | ------------------------ | ------------- |
-| `/api/dashboard/profile` | GET    | Get user profile         | Yes           |
-| `/api/dashboard/profile` | PUT    | Update user profile      | Yes           |
-| `/api/dashboard/stats`   | GET    | Get dashboard statistics | Yes           |
-| `/api/dashboard/summary` | GET    | Get admin summary        | Yes           |
-| `/api/dashboard/users`   | GET    | Get filtered users       | Yes           |
+| Method | Path | Access |
+| --- | --- | --- |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/forgot-password-validate` | Public |
+| POST | `/api/auth/reset-password` | Public |
+| GET | `/api/registration/dropdown-data` | Public |
+| POST | `/api/registration/register` | Public |
+| POST | `/api/registration/check-email` | Administrator |
+| GET, PUT | `/api/dashboard/profile` | Signed in |
+| GET | `/api/dashboard/stats` | Signed in |
+| GET | `/api/dashboard/summary` | Administrator |
+| POST | `/api/search/master` | Staff |
+| POST | `/api/search/approve/:regId` | Administrator |
+| GET | `/api/dutychart/charts` | Staff |
+| GET | `/api/dutychart/entries` | Staff |
+| GET | `/api/website-content` | Public |
+| GET | `/api/website-content/admin` | Administrator |
 
-### Duty Chart
+### Master Search
 
-| Endpoint                          | Method | Description               | Auth Required |
-| --------------------------------- | ------ | ------------------------- | ------------- |
-| `/api/dutychart/filter`           | GET    | Get filtered duty chart   | Yes           |
-| `/api/dutychart/stats`            | GET    | Get duty chart statistics | Yes           |
-| `/api/dutychart/presence/:userId` | PUT    | Update staff presence     | Yes           |
+[Master Search](backend/src/services/searchService.js) calls the existing ten-parameter `sp_master_search` procedure. The response includes the current page in `data`, plus `total`, `pagination` and `statistics`. The statistics cover **all matching registrations** before pagination.
 
-<!-- ## 📁 Project Structure
+| Statistic | Matching records |
+| --- | --- |
+| `totalUsers` | All filtered registrations |
+| `activeUsers` | `is_approved = 1 AND is_deleted = 0` |
+| `pendingUsers` | `is_approved = 0 AND is_deleted = 0` |
+| `deletedUsers` | `is_deleted = 1` |
 
-```
-snm-medical-system/
-├── backend/
-│   ├── config/
-│   │   └── database.js
-│   ├── controllers/
-│   │   ├── authController.js
-│   │   ├── registrationController.js
-│   │   ├── dashboardController.js
-│   │   └── dutychartController.js
-│   ├── middleware/
-│   │   ├── auth.js
-│   │   ├── rateLimiter.js
-│   │   └── errorHandler.js
-│   ├── models/
-│   │   └── User.js
-│   ├── routes/
-│   │   ├── auth.js
-│   │   ├── registration.js
-│   │   ├── dashboard.js
-│   │   └── dutychart.js
-│   ├── utils/
-│   │   ├── logger.js
-│   │   └── helpers.js
-│   ├── database/
-│   │   └── procedures.sql
-│   ├── server.js
-│   ├── package.json
-│   └── .env.example
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   ├── context/
-│   │   ├── utils/
-│   │   └── styles/
-│   ├── public/
-│   ├── package.json
-│   └── .env.local.example
-├── docs/
-│   ├── API.md
-│   └── DEPLOYMENT.md
-├── README.md
-└── LICENSE -->
+The service reads the page from the first result set and the counts from the second. For the legacy procedure that returns only rows, the service runs a filtered count query in the same read-only transaction. No additional procedure is required.
 
-````
+## Website Content
 
-## 🎯 Usage
+In **Administrator Portal → Website Content**, edit banners, About items, contact details, Samagam titles and quotes. The current Samagam provides the homepage title and the headings for Registration, Daily and Master reports. Under **Quotes**, select a featured homepage quote and edit the two My Profile quotes. Clear a profile quote's text to hide it after publication.
 
-### Development Mode
+1. Use **Preview** to review the changes at desktop and mobile widths.
+2. Choose **Save draft** to save work without changing the public pages.
+3. Choose **Publish draft** and confirm to publish the entire saved draft across all sections.
 
-1. **Start MySQL Service**
-   ```bash
-   # Windows
-   net start mysql80
+Before the first publication, public pages use the bundled content. Under **Version options**, **Restore previous publication** restores the previous public version and keeps the saved draft. If another editor changes the revision, the API returns HTTP 409. Copy any unsaved edits before selecting **Reload latest**, then reapply them to the current version.
 
-   # macOS/Linux
-   sudo systemctl start mysql
-````
+### Content and media storage
 
-2. **Start Backend Server**
+The [content store](backend/src/services/websiteContentStore.js) uses `backend/var/website-content/` by default. For a single API instance, set `CMS_DATA_DIR` to a persistent directory outside the public web root. Multiple API instances need a shared store with transactional revision checks.
 
-   ```bash
-   cd backend
-   npm run dev
-   ```
+Local uploads default to `backend/uploads/`. Set `UPLOAD_DIR` to change the location. For Cloudinary, supply `CLOUDINARY_URL` or all three of `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Back up the content directory and any locally stored media together.
 
-   Server will start on `http://localhost:5000`
+**Website images have public URLs as soon as they are uploaded**, even while the draft is unpublished. Only upload images intended for public display.
 
-3. **Start Frontend Development Server**
-   ```bash
-   cd frontend
-   npm start
-   ```
-   Application will open on `http://localhost:3000`
+## Troubleshooting
 
-### Production Mode
+| Symptom | What to check |
+| --- | --- |
+| MySQL denies access with error 1045 | Verify the host, account, password and account permissions for your connection. A password set in PowerShell takes precedence over `backend/.env`. Stop the backend, re-enter the password in the same terminal and restart it. |
+| MySQL certificate verification fails | Check that `DB_HOST` matches the certificate and that Node trusts the issuing CA. Restart Node after changing the trust configuration. |
+| Health checks pass but a page reports a missing procedure | Verify `DB_NAME` and the development account's routine access. Obtain the matching schema and procedures from the database owner. |
+| API requests or profile images fail | Check `VITE_API_BASE_URL` and restart Vite. If the API port changed, also review the `/api` and `/uploads/website/` proxy targets in [vite.config.ts](frontend/vite.config.ts). |
+| The browser reports a CORS error | Check the frontend origin, including scheme and port. `FRONTEND_URL` accepts a comma-separated list of origins. Restart the API after changes. |
+| A port is already in use | Stop the previous development server in its terminal or choose another port and update the corresponding URLs. |
 
-```bash
-# Build frontend
-cd frontend
-npm run build
+## Contributing
 
-# Start backend in production mode(new Terminal)
-cd backend
-npm start
-```
-
-### API Testing with Postman
-
-Import the Postman collection from `docs/postman_collection.json` to test all API endpoints.
-
-## 🔐 Security
-
-- **Authentication**: JWT tokens with configurable expiration
-- **Password Security**: bcrypt hashing with salt rounds
-- **SQL Injection Prevention**: All database operations via stored procedures
-- **Rate Limiting**: Configurable request rate limiting
-- **CORS Protection**: Configured for specific origins
-- **Helmet**: Security headers for Express.js
-- **Environment Variables**: Sensitive data stored securely
-
-## 🚨 Troubleshooting
-
-### Common Issues
-
-**1. MySQL Connection Error**
-
-```bash
-# Check if MySQL is running
-# Windows: services.msc -> MySQL80
-# Linux/Mac: sudo systemctl status mysql
-
-# Verify connection details in .env file
-# Test connection: mysql -u root -p
-```
-
-**2. Port Already in Use**
-
-```bash
-# Windows - Find and kill process on port 5000
-netstat -ano | findstr :5000
-taskkill /PID <PID_NUMBER> /F
-
-# Linux/Mac
-lsof -ti:5000 | xargs kill -9
-
-# Or change PORT in .env file
-```
-
-**3. Missing Stored Procedures**
-
-```sql
--- Check if procedures exist
-SHOW PROCEDURE STATUS WHERE Db = 'snm_dispensary';
-
--- Re-import if missing
-mysql -u root -p snm_dispensary < database/procedures.sql
-```
-
-**4. JWT Token Issues**
-
-```bash
-# Ensure JWT_SECRET is at least 32 characters
-# Clear browser storage/cookies
-# Check token expiration time
-```
-
-### Website Content
-
-Open **Website Content > Quotes** to manage the quote library, select the featured homepage quote, and edit both My Profile quotes in one draft. The first profile quote appears beside the heading on desktop and below it on mobile. The second appears beneath the qualification in the profile card. Type a profile quote and its optional source or copy them from the library. Clearing a profile quote's text hides that entry after publication.
-
-Open **Administrator Portal > Website Content** (`/admin/content`) to edit banners, About items, contact details, Samagam titles, and quotes. Choose the current Samagam and featured quote to display them on the homepage. The current Samagam supplies the heading for Registration, Daily, and Master reports, including printouts and spreadsheet exports. It can also appear on either camp page.
-
-Use Preview to review edits at mobile and desktop widths. Save draft keeps the edits on the server. Publish draft makes them available to visitors. Restore previous publication restores one version and keeps any saved draft. Reload latest retrieves another editor's saved changes. Until the first publication the public pages use the bundled site content.
-
-The public endpoint is `GET /api/website-content`. The editor uses the administrator endpoints below `/api/website-content/admin`. Draft, publish and restore requests carry the revision returned by the editor. A stale revision returns HTTP 409.
-
-For a single API instance, set `CMS_DATA_DIR` to a persistent directory outside the public web root and back it up. The development default is `backend/var/website-content`. Images use the existing Cloudinary integration or the dedicated `website` folder under `UPLOAD_DIR`. Back up local media with the content file. Uploaded images have public URLs, including images added while editing a draft. Use website imagery intended for public display. Multiple API replicas require a shared content store with transactional revision checks.
-
-### Debug Mode
-
-Enable debug logging by setting `NODE_ENV=development` in `.env`:
-
-```bash
-# Backend logs will show detailed information
-npm run dev
-```
-
-## 🤝 Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-3. **Make your changes**
-4. **Add tests for new functionality**
-5. **Commit your changes**
-   ```bash
-   git commit -m "Add: your feature description"
-   ```
-6. **Push to your branch**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-7. **Open a Pull Request**
-
-### Development Guidelines
-
-- Use stored procedures for all database operations
-- Follow RESTful API conventions
-- Add comprehensive error handling
-- Include JSDoc comments for functions
-- Write unit tests for new features
-- Update documentation for API changes
-
-## 🙏 Acknowledgments
-
-- Built with modern web technologies
-- Inspired by healthcare management needs
-- Designed for scalability and security
-
-<!-- ## 📞 Support
-
-For support and questions:
-
-- 📧 **Email**: support@snm-medical.com
-- 🐛 **Issues**: [GitHub Issues](https://github.com/yourusername/snm-medical-system/issues)
-- 📖 **Documentation**: [Wiki](https://github.com/yourusername/snm-medical-system/wiki)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/yourusername/snm-medical-system/discussions) -->
-
----
-
-**Made with ❤️ by the SNM Medical Development Team**
-
----
-
-<!-- _Last updated: October 4, 2025_ -->
+Review the [frontend development guide](frontend/docs/README.md), [application routes](frontend/src/app/router/routePaths.ts) and [backend services](backend/src/services/). Include relevant tests and documentation with changes. Keep production data, credentials and private uploads out of commits, screenshots and issue reports.
