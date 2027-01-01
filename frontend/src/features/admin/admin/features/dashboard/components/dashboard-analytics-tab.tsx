@@ -1,4 +1,4 @@
-import React from "react";
+import { DashboardStatCard } from "./dashboard-stat-card";
 import {
   Card,
   CardContent,
@@ -27,47 +27,6 @@ interface DashboardAnalyticsTabProps {
   isLoading?: boolean;
 }
 
-function AnalyticsStatCard({
-  label,
-  value,
-  change,
-  icon: Icon,
-  color = "#2563EB",
-}: {
-  label: string;
-  value: string | number;
-  change: string;
-  icon?: React.ElementType;
-  color?: string;
-}) {
-  return (
-    <Card className="min-w-0 gap-2 rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:shadow-md dark:border-slate-800 dark:bg-card">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </CardTitle>
-        {Icon && (
-          <div
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg"
-            style={{
-              backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
-              color,
-            }}
-          >
-            <Icon className="size-4" />
-          </div>
-        )}
-      </CardHeader>
-      <CardContent>
-        <div className="break-words text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
-          {typeof value === "number" ? value.toLocaleString() : value}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">{change}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function DashboardAnalyticsTab({
   summary,
   dashboardStats,
@@ -83,39 +42,39 @@ export function DashboardAnalyticsTab({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 @3xl/content:space-y-6">
       {/* Dynamic Key Analytics Metrics */}
       <section className="space-y-4">
         <SectionHeader
           title="Executive Performance Metrics"
           description="High-level operational indicators across medical departments and outreach programs."
         />
-        <div className="grid gap-4 @lg/content:grid-cols-2 @5xl/content:grid-cols-4">
-          <AnalyticsStatCard
+        <div className="grid gap-3 @md/content:grid-cols-2 @3xl/content:gap-4 @5xl/content:grid-cols-4">
+          <DashboardStatCard
             label="Registered Medical Staff"
             value={summary?.medicalStaff ?? unavailable}
-            change="Includes pending approvals"
+            description="Includes pending approvals"
             icon={Users}
             color="#2563EB"
           />
-          <AnalyticsStatCard
+          <DashboardStatCard
             label="Leading Department"
             value={topDepartment?.title ?? (departmentStats ? "None" : unavailable)}
-            change={topDepartment ? `${topDepartment.value} assigned Sewadars` : ""}
+            description={topDepartment ? `${topDepartment.value} assigned Sewadars` : ""}
             icon={Award}
             color="#8B5CF6"
           />
-          <AnalyticsStatCard
+          <DashboardStatCard
             label="Recorded Blood Drives"
             value={bloodDrives?.length ?? unavailable}
-            change="Scheduled blood drives"
+            description="Scheduled blood drives"
             icon={Droplets}
             color="#EF4444"
           />
-          <AnalyticsStatCard
+          <DashboardStatCard
             label="Patient Visits"
             value={recentPatients?.length ?? unavailable}
-            change="Recorded patient registrations"
+            description="Recorded patient registrations"
             icon={Activity}
             color="#10B981"
           />

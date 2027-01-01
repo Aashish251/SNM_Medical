@@ -21,11 +21,11 @@ export function SectionHeader({
       )}
     >
       <div>
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+        <h2 className="text-lg font-bold leading-tight tracking-tight text-foreground">
           {title}
         </h2>
         {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300">{description}</p>
         )}
       </div>
       {action}

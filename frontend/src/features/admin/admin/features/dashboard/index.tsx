@@ -1,3 +1,5 @@
+import { ChartColumn, FileText, LayoutDashboard } from "lucide-react";
+import { AdminBreadcrumbs } from "@admin/layouts/AdminBreadcrumbs";
 import { Header } from "@admin/components/layout/header";
 import { Main } from "@admin/components/layout/main";
 import { ProfileDropdown } from "@admin/components/profile-dropdown";
@@ -66,29 +68,22 @@ export function Dashboard() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
+      <Main hideBreadcrumbs className="flex flex-1 flex-col py-3">
         {/* Dashboard Navigation Tabs */}
-        <Tabs defaultValue="overview" className="gap-4 sm:gap-6">
-          <div className="flex w-full items-center justify-between overflow-x-auto pb-1">
-            <TabsList className="bg-slate-100/80 p-1 dark:bg-slate-900/80">
-              <TabsTrigger
-                value="overview"
-                className="rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-xs dark:data-[state=active]:bg-card"
-              >
-                Overview
-              </TabsTrigger>
-              <TabsTrigger
-                value="analytics"
-                className="rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-xs dark:data-[state=active]:bg-card"
-              >
-                Analytics
-              </TabsTrigger>
-              <TabsTrigger
-                value="reports"
-                className="rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-xs dark:data-[state=active]:bg-card"
-              >
-                Reports
-              </TabsTrigger>
+        <Tabs defaultValue="overview" className="gap-4 font-sewa">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <AdminBreadcrumbs />
+            <TabsList className="h-10 w-full bg-slate-100 p-1 @2xl/content:w-fit dark:bg-slate-900">
+              {[
+                { value: "overview", label: "Overview", icon: LayoutDashboard },
+                { value: "analytics", label: "Analytics", icon: ChartColumn },
+                { value: "reports", label: "Reports", icon: FileText },
+              ].map(({ value, label, icon: Icon }) => (
+                <TabsTrigger key={value} value={value}
+                  className="rounded-lg px-2 text-xs font-semibold @md/content:text-sm @lg/content:px-4 data-[state=active]:shadow-xs">
+                  <Icon aria-hidden className="hidden size-4.5 @md/content:block" />{label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </div>
 
