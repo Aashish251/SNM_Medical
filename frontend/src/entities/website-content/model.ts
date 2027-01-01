@@ -1,4 +1,4 @@
-import { aboutImages, images } from "@features/landing-page/config";
+import { aboutImages, heroPhotos, images } from "@features/landing-page/config";
 import { SNM_SITE_ADDRESS, SNM_SITE_EMAIL, SNM_SITE_PHONE } from "@shared/constants";
 
 export interface Banner { id: string; image: string; alt: string; visible: boolean }
@@ -30,7 +30,7 @@ export interface EditorState {
 }
 
 export const defaultContent: WebsiteContent = {
-  banners: images.map((_, i) => ({
+  banners: heroPhotos.map((_, i) => ({
     id: `banner-${i}`, image: `builtin:banner:${i}`, alt: `Slide ${i + 1}`, visible: true,
   })),
   about: aboutImages.map((item, i) => ({ ...item, id: `about-${i}`, image: `builtin:about:${i}` })),
@@ -40,6 +40,14 @@ export const defaultContent: WebsiteContent = {
     mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3022.215209132828!2d-73.987844924525!3d40.74844047138961!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDDCsDQ0JzU0LjQiTiA3M8KwNTknMTQuMiJX!5e0!3m2!1sen!2sus!4v1620000000000!5m2!1sen!2sus",
   },
 };
+
+export function bannerPhoto(reference: string) {
+  if (reference.startsWith("builtin:banner:")) return heroPhotos[Number(reference.split(":")[2])];
+}
+
+export function isRetiredPoster(reference: string) {
+  return reference.startsWith("builtin:banner:") && !bannerPhoto(reference);
+}
 
 export function imageUrl(reference: string) {
   if (reference.startsWith("builtin:banner:")) return images[Number(reference.split(":")[2])];

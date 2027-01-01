@@ -17,7 +17,7 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = fa
   return (
     <>
       {/* Responsive grid for inputs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
+      <div className="grid grid-cols-1 @xl/form:grid-cols-2 gap-5 @4xl/form:gap-6 w-full">
         {!editing && (
           <>
             <PasswordField
@@ -111,12 +111,12 @@ export const LoginDetailsStep = ({ form, prevStep, reset, disabled, editing = fa
         />
 
         {/* Note Section - spans both columns */}
-        <p className="col-span-1 sm:col-span-2 text-red-500 text-sm sm:text-md italic mt-2">
+        <p className="col-span-full text-red-500 text-sm sm:text-md italic mt-2">
           {editing ? "Leave an answer blank to keep the saved answer." : "Remember your answers for password recovery."}
         </p>
 
         {/* Textarea Field - full width */}
-        <div className="col-span-1 sm:col-span-2">
+        <div className="col-span-full">
           <TextareaField
             disabled={userType === "admin" ? false : true}
             label="Remark (Added by Administration Team)"

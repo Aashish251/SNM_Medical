@@ -27,7 +27,7 @@ export function StaffOverviewCard({
   return (
     <Card
       className={cn(
-        "group relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-card dark:hover:border-slate-700",
+        "group relative gap-0 overflow-hidden py-0 rounded-xl border border-slate-200/90 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-card dark:hover:border-slate-700",
         className
       )}
     >
@@ -37,8 +37,8 @@ export function StaffOverviewCard({
         style={{ backgroundColor: color }}
       />
 
-      <CardContent className="flex items-center justify-between gap-3 p-3.5">
-        <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-slate-50 p-1 dark:bg-slate-900/50">
+      <CardContent className="flex flex-1 flex-col items-center justify-center gap-2 p-3 @6xl/content:px-2 @7xl/content:px-3 @xl/content:flex-row @xl/content:justify-between">
+        <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-slate-50 p-1 dark:bg-slate-900/50">
           <img
             src={resolvedImage}
             alt={title}
@@ -49,14 +49,14 @@ export function StaffOverviewCard({
           />
         </div>
 
-        <div className="min-w-0 flex-1 text-end">
+        <div className="min-w-0 text-center @xl/content:flex-1 @xl/content:text-end">
           <div
             className="text-2xl font-extrabold tracking-tight tabular-nums"
             style={{ color }}
           >
             {value.toLocaleString()}
           </div>
-          <div className="truncate text-xs font-semibold text-slate-700 dark:text-slate-300" title={title}>
+          <div className="break-words text-xs font-semibold text-slate-700 dark:text-slate-300" title={title}>
             {title}
           </div>
           {percentage !== undefined && (

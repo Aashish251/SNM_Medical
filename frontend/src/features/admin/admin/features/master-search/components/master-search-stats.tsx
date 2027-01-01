@@ -14,7 +14,7 @@ export function MasterSearchStats({
     hasSearched ? value?.toLocaleString() ?? "—" : "0";
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-3 @md/content:grid-cols-2 @4xl/content:grid-cols-4 @7xl/content:grid-cols-5">
       {/* Total Users */}
       <div className="flex items-center gap-3.5 rounded-2xl border border-blue-100/90 bg-blue-50/40 p-3.5 shadow-xs transition-all hover:bg-blue-50/70 dark:border-blue-900/40 dark:bg-blue-950/20">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400">
@@ -76,7 +76,7 @@ export function MasterSearchStats({
       </div>
 
       {/* Inspiration Quote Banner */}
-      <div className="col-span-full flex flex-col justify-center rounded-2xl border border-slate-200/70 bg-gradient-to-br from-slate-50/80 to-blue-50/30 p-3.5 px-4 shadow-xs dark:border-slate-800 dark:from-slate-900/60 dark:to-slate-900/30 2xl:col-span-1">
+      <div className="col-span-full flex flex-col justify-center rounded-2xl border border-slate-200/70 bg-gradient-to-br from-slate-50/80 to-blue-50/30 p-3.5 px-4 shadow-xs dark:border-slate-800 dark:from-slate-900/60 dark:to-slate-900/30 @7xl/content:col-span-1">
         <div className="flex items-center gap-1.5 text-xs font-medium italic text-slate-700 dark:text-slate-300">
           <span className="text-sm font-serif font-bold text-blue-500">“</span>
           <span>Serving with compassion for a healthier tomorrow.</span>

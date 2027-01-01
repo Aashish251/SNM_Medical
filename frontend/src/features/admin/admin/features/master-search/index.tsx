@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Header } from "@admin/components/layout/header";
 import { Main } from "@admin/components/layout/main";
 import { ProfileDropdown } from "@admin/components/profile-dropdown";
 import { Search } from "@admin/components/search";
 import { ThemeSwitch } from "@admin/components/theme-switch";
-import { ROUTE_ADMIN_DASHBOARD } from "@admin/constants/routePaths";
 import { normalizeApiError } from "@shared/api/errors";
 import { MasterSearchProvider } from "./components/master-search-provider";
 import { MasterSearchStats } from "./components/master-search-stats";
@@ -155,32 +153,14 @@ export function MasterSearch() {
       </Header>
 
       {/* Main Content Area */}
-      <Main hideBreadcrumbs className="flex flex-1 flex-col gap-5 p-4 sm:p-6 lg:p-7">
-        {/* Breadcrumb & Page Header */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <Link
-              to={ROUTE_ADMIN_DASHBOARD}
-              className="hover:text-slate-700 dark:hover:text-slate-200"
-            >
-              Admin
-            </Link>
-            <span>/</span>
-            <span className="text-blue-600 font-semibold dark:text-blue-400">
-              Master Search
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Master Search
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Search, filter and manage all registered users in one place.
-              </p>
-            </div>
-          </div>
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Master Search
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Search, filter and manage all registered users in one place.
+          </p>
         </div>
 
         {/* 1. Stat Summary Cards & Quote Banner */}

@@ -96,7 +96,7 @@ const Register = () => {
   return (
     <div className="bg-gray-50 min-h-screen flex flex-col items-center font-sans pt-[120px] md:pt-[90px] lg:pt-[100px]">
       <ApiErrorDialog message={submitError} onClose={() => setSubmitError("")} />
-      <div className="max-w-6xl w-full px-3 py-5 sm:p-8">
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Stepper
           steps={STEPS}
           currentStep={currentStep}
@@ -116,7 +116,7 @@ const Register = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white rounded-2xl shadow-xl border-2 border-gray-200 p-4 sm:p-7 lg:p-10"
+          className="@container/form rounded-2xl border-2 border-gray-200 bg-white p-4 shadow-xl sm:p-6"
         >
           {currentStep === 1 && (
             <PersonalDetailsStep

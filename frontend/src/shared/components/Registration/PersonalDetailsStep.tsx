@@ -96,8 +96,8 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-8">
-      <fieldset disabled={checking} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+    <>
+      <fieldset disabled={checking} className="grid min-w-0 grid-cols-1 gap-5 @xl/form:grid-cols-2 @4xl/form:grid-cols-3 @4xl/form:gap-6">
         {/* Title */}
         <SelectField
           label="Title"
@@ -183,7 +183,7 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
 
         {/* Birthdate & Age */}
         <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(4rem,1fr)] gap-2">
             <TextField
               label="Birthdate"
               type="date"
@@ -215,7 +215,7 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
           </div>
           <FieldErrorText
             message={errors.dateOfBirth?.message || errors.age?.message}
-            className="whitespace-nowrap"
+            className="break-words"
           />
         </div>
 
@@ -264,7 +264,7 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
         />
 
         {/* Address */}
-        <div className="col-span-1 sm:col-span-2 md:col-span-3">
+        <div className="col-span-full">
           <TextareaField
             label="Address"
             placeholder="Enter address"
@@ -306,6 +306,6 @@ export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
         onClose={() => setDuplicateMessage("")}
         restoreFocus={() => form.setFocus(form.getFieldState("mobileNo").error?.type === "duplicate" ? "mobileNo" : "email")}
       />
-    </div>
+    </>
   );
 };

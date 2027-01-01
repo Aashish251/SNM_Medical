@@ -1043,7 +1043,7 @@ export function Profile() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-5">
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
         {/* ── Page header ───────────────────────────────────────── */}
         <header className="flex min-w-0 flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">

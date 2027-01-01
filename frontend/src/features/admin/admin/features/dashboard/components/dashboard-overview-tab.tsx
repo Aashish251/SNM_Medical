@@ -128,7 +128,7 @@ export function DashboardOverviewTab({
           />
         </div>
 
-        <div className="grid gap-4 @md/content:grid-cols-2 @3xl/content:grid-cols-3 @6xl/content:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 @lg/content:grid-cols-2 @3xl/content:grid-cols-3 @6xl/content:grid-cols-6">
           <DashboardStatCard
             label="Total Registrations"
             value={totalUsers}
@@ -185,7 +185,7 @@ export function DashboardOverviewTab({
             ? `Registrations assigned to ${departments.length} departments across all roles.`
             : "Registrations with a department assignment across all roles."}
         />
-        <div className="grid grid-cols-2 gap-3 @md/content:grid-cols-3 @3xl/content:grid-cols-4 @6xl/content:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 @xl/content:grid-cols-3 @4xl/content:grid-cols-4 @6xl/content:grid-cols-6">
           {departments.map((dept) => (
             <StaffOverviewCard
               key={dept.title}
@@ -200,7 +200,7 @@ export function DashboardOverviewTab({
       </section>
 
       {/* Recent Activities & Quick Actions */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 @5xl/content:grid-cols-2">
         <section className="space-y-4">
           <SectionHeader
             title="Recent Activity"
@@ -219,7 +219,7 @@ export function DashboardOverviewTab({
             title="Quick Actions"
             description="Direct shortcuts to common medical operations and registry records."
           />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @lg/content:grid-cols-2">
             {quickActions.map((action) => (
               <QuickActionCard key={action.id} {...action} />
             ))}

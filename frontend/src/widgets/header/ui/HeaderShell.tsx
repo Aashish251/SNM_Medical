@@ -37,30 +37,30 @@ export function HeaderShell({
 }: HeaderShellProps) {
   return (
     <header
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 w-full font-sewa z-50 transition-all duration-300 ${
         scrolled
           ? "bg-to-right-theme-gradient shadow-lg py-4"
           : "bg-to-right-theme-gradient py-4"
       }`}
     >
-      <div className="max-w-9xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         <Link to={SNM_NAV_HOME_LINK} className="flex items-center gap-2 md:gap-4">
           <img
             src={SNM_WEBSITE_LOGO}
             alt={SNM_SITE_LOGO_TITLE}
             className="w-10 h-10 rounded-full border-2 border-white shadow-lg"
           />
-          <span className="text-xl colors-pro\im font-serif font-bold text-white">
+          <span className="font-sewa-display text-xl font-bold tracking-tight text-white sm:text-2xl">
             {SNM_SITE_LOGO_TITLE}
           </span>
         </Link>
 
-        <div className="hidden md:flex items-center space-x-4">
+        <div className="hidden md:flex items-center space-x-2 lg:space-x-4">
           {publicNav.map((link, index) => (
             <Link
               key={link.href ?? index}
               to={link.href ?? SNM_NAV_HOME_LINK}
-              className={`px-4 py-2 text-white font-semibold ${
+              className={`px-3 py-2 text-white font-semibold lg:px-4 ${
                 activeMenu === link.href && "text-yellow-200"
               } hover:text-yellow-200 transition`}
             >

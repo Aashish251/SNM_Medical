@@ -25,18 +25,18 @@ export function DataTablePagination<TData>({
   className,
 }: DataTablePaginationProps<TData>) {
   const currentPage = table.getState().pagination.pageIndex + 1
-  const totalPages = table.getPageCount()
+  const totalPages = Math.max(1, table.getPageCount())
   const pageNumbers = getPageNumbers(currentPage, totalPages)
 
   return (
     <div
       className={cn(
-        'flex items-center justify-between px-2',
+        'flex flex-wrap items-center justify-between gap-3 px-2',
         '@max-2xl/content:flex-col-reverse @max-2xl/content:gap-4',
         className
       )}
     >
-      <div className='flex w-full items-center justify-between'>
+      <div className='flex items-center justify-between gap-2 @max-2xl/content:w-full'>
         <div className='flex w-25 items-center justify-center text-sm font-medium @2xl/content:hidden'>
           Page {currentPage} of {totalPages}
         </div>
@@ -62,8 +62,8 @@ export function DataTablePagination<TData>({
         </div>
       </div>
 
-      <div className='flex max-w-full flex-wrap items-center justify-center gap-2 sm:gap-6 lg:gap-8'>
-        <div className='flex w-25 items-center justify-center text-sm font-medium @max-3xl/content:hidden'>
+      <div className='flex max-w-full flex-wrap items-center justify-center gap-3 @2xl/content:ms-auto'>
+        <div className='flex w-25 items-center justify-center text-sm font-medium @max-2xl/content:hidden'>
           Page {currentPage} of {totalPages}
         </div>
         <div className='flex max-w-full flex-wrap items-center justify-center gap-2'>
@@ -116,7 +116,7 @@ export function DataTablePagination<TData>({
           <Button
             variant='outline'
             className='size-8 p-0 @max-md/content:hidden'
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            onClick={() => table.setPageIndex(totalPages - 1)}
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>Go to last page</span>

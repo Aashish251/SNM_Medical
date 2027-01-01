@@ -86,7 +86,7 @@ export function DataTableToolbar<TData>({
           </Button>
         )}
       </div>
-      <div className='flex max-w-full flex-wrap items-center gap-2'>
+      <div className='ms-auto flex max-w-full flex-wrap items-center gap-2'>
         {extraActions}
         <DataTableViewOptions table={table} />
       </div>

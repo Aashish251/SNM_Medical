@@ -152,7 +152,7 @@ export function MasterSearchFilterCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Saved Filters Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -225,14 +225,14 @@ export function MasterSearchFilterCard({
 
       {/* Collapsible Body */}
       {!isCollapsed && (
-        <form onSubmit={handleSubmit(onSubmit)} className="p-4 sm:p-6 sm:pt-5">
+        <form onSubmit={handleSubmit(onSubmit)} className="@container/filters p-4 sm:p-6 sm:pt-5">
           {/* 8 Field Grid with Icons on left & no duplicate label above */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 @lg/filters:grid-cols-2 @5xl/filters:grid-cols-4">
             {/* 1. Search by name, contact or email */}
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
               <Input
-                placeholder="Search by name, contact or email..."
+                placeholder="Search by name, phone or email"
                 {...register("searchTerm")}
                 className="h-9.5 rounded-lg border-slate-200 bg-white pl-9 text-xs shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800"
               />
@@ -429,7 +429,7 @@ export function MasterSearchFilterCard({
             </div>
 
             {/* Reset & Search Buttons */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"

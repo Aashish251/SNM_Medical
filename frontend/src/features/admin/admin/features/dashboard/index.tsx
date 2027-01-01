@@ -66,9 +66,9 @@ export function Dashboard() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-6 p-4 sm:p-6 lg:p-8">
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
         {/* Dashboard Navigation Tabs */}
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue="overview" className="gap-4 sm:gap-6">
           <div className="flex w-full items-center justify-between overflow-x-auto pb-1">
             <TabsList className="bg-slate-100/80 p-1 dark:bg-slate-900/80">
               <TabsTrigger

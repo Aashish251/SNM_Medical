@@ -109,9 +109,8 @@ export function MasterSearchRoleCard({
 
       {/* Collapsible Form Body */}
       {!isCollapsed && (
-        <form onSubmit={handleSubmitRole} className="p-4 sm:p-6 sm:pt-5">
-          {/* Row 1: 5 Columns with left-side icons & no duplicate labels */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <form onSubmit={handleSubmitRole} className="@container/roles p-4 sm:p-6 sm:pt-5">
+          <div className="grid grid-cols-1 gap-3.5 @md/roles:grid-cols-2 @3xl/roles:grid-cols-4 @5xl/roles:grid-cols-5">
             {/* 1. Is Present */}
             <MasterSearchSelect
               value={String(currentValues.isPresent ?? SELECT_NONE_VALUE)}
@@ -166,12 +165,9 @@ export function MasterSearchRoleCard({
               iconColor="text-blue-500"
               searchable={false}
             />
-          </div>
 
-          {/* Row 2: 3 Fields + Action Buttons with left icons */}
-          <div className="mt-3.5 grid grid-cols-1 items-center gap-3.5 lg:grid-cols-12">
             {/* Sewa Location (Searchable, ascending order) */}
-            <div className="lg:col-span-4">
+            <div className="min-w-0 @5xl/roles:col-span-2">
               <MasterSearchSelect
                 value={String(currentValues.sewaLocation ?? SELECT_NONE_VALUE)}
                 onChange={(val) => setValue("sewaLocation", val)}
@@ -184,33 +180,33 @@ export function MasterSearchRoleCard({
             </div>
 
             {/* Samagam Location */}
-            <div className="relative lg:col-span-3">
+            <div className="relative min-w-0">
               <Building className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
               <Input
-                placeholder="Enter samagam location"
+                placeholder="Samagam location"
                 {...register("samagamHeldIn")}
                 className="h-9.5 rounded-lg border-slate-200 bg-white pl-9 text-xs shadow-none placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
 
             {/* Remark Message */}
-            <div className="relative lg:col-span-3">
+            <div className="relative min-w-0">
               <MessageSquare className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
               <Input
-                placeholder="Enter remark message"
+                placeholder="Remark"
                 {...register("remark")}
                 className="h-9.5 rounded-lg border-slate-200 bg-white pl-9 text-xs shadow-none placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-2 lg:col-span-2">
+            <div className="col-span-full flex flex-wrap items-center justify-end gap-2 @5xl/roles:col-span-1">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleReset}
-                className="h-9.5 flex-1 gap-1.5 rounded-lg border-emerald-200 bg-white px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                className="h-9.5 gap-1.5 rounded-lg border-emerald-200 bg-white px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset</span>
@@ -220,7 +216,7 @@ export function MasterSearchRoleCard({
                 type="submit"
                 size="sm"
                 disabled={isUpdatingRole}
-                className="h-9.5 flex-1 gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="h-9.5 gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
                 <Check className="h-4 w-4" />
                 <span>Submit</span>

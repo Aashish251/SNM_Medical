@@ -25,7 +25,7 @@ export function QuickActionCard({
 }: QuickActionCardProps) {
   return (
     <Link to={href} className={cn("group block focus-visible:outline-hidden", className)}>
-      <Card className="h-full rounded-xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-card dark:hover:border-slate-700">
+      <Card className="h-full rounded-xl py-0 border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-card dark:hover:border-slate-700">
         <CardContent className="flex items-start gap-3.5 p-4">
           <div
             className="flex size-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110"

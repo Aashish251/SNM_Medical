@@ -66,8 +66,8 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
   };
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+    <>
+      <div className="grid grid-cols-1 gap-5 @xl/form:grid-cols-2 @4xl/form:grid-cols-3 @4xl/form:gap-6">
         <SearchableSelect
           control={control}
           name="qualificationId"
@@ -224,6 +224,6 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
           </Button>
         </div>
       </div>
-    </div>
+    </>
   );
 };

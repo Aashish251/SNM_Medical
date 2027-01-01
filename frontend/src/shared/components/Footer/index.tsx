@@ -35,11 +35,11 @@ const Footer: React.FC = () => {
   });
 
   return (
-    <footer className="bg-to-two-right-theme-gradient text-white">
+    <footer className="bg-to-two-right-theme-gradient font-sewa text-white">
       {/* Top wave / decorative separator (optional) */}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_0.65fr_1.1fr_1.1fr] gap-6 sm:gap-8">
           {/* Brand */}
           <div className="space-y-3">
             <div className="flex items-start gap-3">
@@ -51,10 +51,10 @@ const Footer: React.FC = () => {
                 className="rounded-full border-2 border-white/30 shadow-sm flex-shrink-0"
               />
               <div className="min-w-0">
-                <h4 className="text-base sm:text-lg font-bold leading-tight ">
+                <h4 className="font-sewa-display text-xl font-bold leading-tight tracking-tight">
                   {SNM_SITE_LOGO_TITLE}
                 </h4>
-                <p className="text-xs sm:text-sm text-white/80 mt-1 ">
+                <p className="mt-1 text-sm leading-relaxed text-white/90">
                   {SNM_SITE_LOGO_DESCRIPTION}
                 </p>
               </div>
@@ -83,15 +83,15 @@ const Footer: React.FC = () => {
             </div>
 
             {/* brief trust / CTA */}
-            <p className="text-xs text-white/75 mt-3">
+            <p className="mt-3 text-sm leading-relaxed text-white/90">
               Serving the community with health & welfare initiatives. Join our
               mission.
             </p>
           </div>
 
           {/* Quick Links */}
-          <div className="md:mx-auto lg:mx-auto">
-            <h5 className="text-sm sm:text-base font-semibold mb-2">
+          <div>
+            <h5 className="mb-3 text-base font-bold">
               Quick Links
             </h5>
             <ul className="space-y-2">
@@ -100,7 +100,7 @@ const Footer: React.FC = () => {
                   <motion.div whileHover={{ x: 6 }} className="inline-block">
                     <Link
                       to={link.href}
-                      className="text-sm sm:text-sm text-white/90 hover:text-yellow-200 transition"
+                      className="text-sm text-white/90 hover:text-yellow-200 transition"
                     >
                       {link.text}
                     </Link>
@@ -112,7 +112,7 @@ const Footer: React.FC = () => {
 
           {/* Services */}
           <div className="space-y-2">
-            <h5 className="text-sm sm:text-base font-semibold mb-2">
+            <h5 className="mb-3 text-base font-bold">
               Our Services
             </h5>
             <ul className="space-y-3">
@@ -124,11 +124,11 @@ const Footer: React.FC = () => {
                   <div>
                     <Link
                       to={s.href}
-                      className="text-sm font-medium block hover:text-yellow-200 transition"
+                      className="text-sm font-semibold block hover:text-yellow-200 transition"
                     >
                       {s.title}
                     </Link>
-                    <p className="text-xs text-white/70">{s.description}</p>
+                    <p className="text-[0.8125rem] leading-relaxed text-white/90">{s.description}</p>
                   </div>
                 </li>
               ))}
@@ -137,7 +137,7 @@ const Footer: React.FC = () => {
 
           {/* Contact & Newsletter */}
           <div className="space-y-2">
-            <h5 className="text-sm sm:text-base font-semibold mb-2">
+            <h5 className="mb-3 text-base font-bold">
               Contact Us
             </h5>
 
@@ -181,7 +181,7 @@ const Footer: React.FC = () => {
           <div className="text-sm text-white/80 text-center sm:text-left mt-3 sm:mt-0">
             © {new Date().getFullYear()} {SNM_SITE_LOGO_TITLE}. All rights
             reserved.
-            <span className="block text-xs text-white/60 mt-1">
+            <span className="block text-[0.8125rem] text-white/85 mt-1">
               {SNM_SITE_META_TITLE} Initiative
             </span>
           </div>

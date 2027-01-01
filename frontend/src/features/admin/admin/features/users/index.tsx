@@ -135,7 +135,7 @@ export function Users() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-6 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
         {/* Page Title & Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
           <div className="space-y-1">
@@ -143,7 +143,7 @@ export function Users() {
               <div className="p-2 rounded-xl bg-primary/10 text-primary">
                 <UserPlus className="h-6 w-6" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 Add New Registration
               </h1>
 
@@ -225,7 +225,7 @@ export function Users() {
             <LoadingSpinner />
           </Card>
         ) : (
-          <Card className="border border-border/80 shadow-sm bg-card overflow-hidden">
+          <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm">
             {/* Stepper Header */}
             <CardHeader className="bg-muted/30 border-b pb-6 pt-6">
               <div className="w-full max-w-4xl mx-auto">
@@ -250,13 +250,13 @@ export function Users() {
             </CardHeader>
 
             {/* Step Form Content */}
-            <CardContent className="p-0 sm:p-4">
+            <CardContent className="p-4 sm:p-6">
               <motion.form
                 onSubmit={form.handleSubmit(onSubmit)}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="w-full"
+                className="@container/form w-full"
               >
                 {currentStep === 1 && (
                   <PersonalDetailsStep
@@ -281,15 +281,13 @@ export function Users() {
                 )}
 
                 {currentStep === 3 && (
-                  <div className="p-4 sm:p-8">
-                    <LoginDetailsStep
-                      form={form}
-                      prevStep={prevStep}
-                      disabled={disabled}
-                      setDisabled={setDisabled}
-                      reset={() => resetStep(3)}
-                    />
-                  </div>
+                  <LoginDetailsStep
+                    form={form}
+                    prevStep={prevStep}
+                    disabled={disabled}
+                    setDisabled={setDisabled}
+                    reset={() => resetStep(3)}
+                  />
                 )}
               </motion.form>
             </CardContent>

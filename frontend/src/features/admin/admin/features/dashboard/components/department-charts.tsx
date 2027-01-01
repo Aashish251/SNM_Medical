@@ -52,7 +52,7 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
   if (!chartItems.length) return <p>{departmentStats ? "No departments recorded." : "Department statistics unavailable."}</p>;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 @5xl/content:grid-cols-2">
       {/* Bar Chart */}
       <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-card">
         <CardHeader className="flex flex-row items-start justify-between pb-2">

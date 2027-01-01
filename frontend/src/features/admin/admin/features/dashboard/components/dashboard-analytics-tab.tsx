@@ -41,14 +41,14 @@ function AnalyticsStatCard({
   color?: string;
 }) {
   return (
-    <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:shadow-md dark:border-slate-800 dark:bg-card">
+    <Card className="min-w-0 gap-2 rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:shadow-md dark:border-slate-800 dark:bg-card">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </CardTitle>
         {Icon && (
           <div
-            className="flex size-8 items-center justify-center rounded-lg"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg"
             style={{
               backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
               color,
@@ -59,7 +59,7 @@ function AnalyticsStatCard({
         )}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
+        <div className="break-words text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
           {typeof value === "number" ? value.toLocaleString() : value}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{change}</p>
@@ -90,7 +90,7 @@ export function DashboardAnalyticsTab({
           title="Executive Performance Metrics"
           description="High-level operational indicators across medical departments and outreach programs."
         />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 @lg/content:grid-cols-2 @5xl/content:grid-cols-4">
           <AnalyticsStatCard
             label="Registered Medical Staff"
             value={summary?.medicalStaff ?? unavailable}

@@ -16,11 +16,16 @@ import {
   HOME_HERO_BANNER_IMAGE10,
 } from "@assets/index";
 
+export const heroPhotos = [
+  { src: HOME_HERO_BANNER_IMAGE1, alt: "A volunteer doctor speaking with a patient at a community health camp" },
+  { src: HOME_HERO_BANNER_IMAGE2, alt: "A nurse assisting a smiling donor at a blood donation camp" },
+  { src: HOME_HERO_BANNER_IMAGE3, alt: "An older man trying on glasses with an optometrist" },
+  { src: HOME_HERO_BANNER_IMAGE4, alt: "A pharmacist handing a patient her medicine at the camp dispensary" },
+];
+
+// Keep the original CMS indexes so editors can identify and replace old posters.
 export const images = [
-  HOME_HERO_BANNER_IMAGE1,
-  HOME_HERO_BANNER_IMAGE2,
-  HOME_HERO_BANNER_IMAGE3,
-  HOME_HERO_BANNER_IMAGE4,
+  ...heroPhotos.map((photo) => photo.src),
   HOME_HERO_BANNER_IMAGE5,
   HOME_HERO_BANNER_IMAGE6,
   HOME_HERO_BANNER_IMAGE7,

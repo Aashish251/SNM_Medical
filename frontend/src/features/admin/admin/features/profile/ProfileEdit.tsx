@@ -463,7 +463,7 @@ function ProfileEditForm({ userId }: { userId: string }) {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-5">
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
         {/* ── Back + heading ─────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
