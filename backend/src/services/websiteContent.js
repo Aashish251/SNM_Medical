@@ -1,11 +1,8 @@
-const path = require("node:path");
+const { promisePool } = require("../config/database");
+const { createWebsiteRepository } = require("./websiteContentRepository");
 const { createContentStore } = require("./websiteContentStore");
 
-const store = createContentStore(process.env.CMS_DATA_DIR || path.resolve(__dirname, "../../var/website-content"));
+const repository = createWebsiteRepository(promisePool);
+const store = createContentStore(repository);
 
-async function getPublishedSamagamTitle() {
-  const content = await store.published();
-  return content?.samagams.find((samagam) => samagam.id === content.activeSamagamId)?.title ?? "";
-}
-
-module.exports = { store, getPublishedSamagamTitle };
+module.exports = { store, getPublishedSamagamTitle: () => repository.samagamTitle() };

@@ -43,6 +43,9 @@ export const defaultContent: WebsiteContent = {
 
 export function bannerPhoto(reference: string) {
   if (reference.startsWith("builtin:banner:")) return heroPhotos[Number(reference.split(":")[2])];
+  // Imported slides keep their original descriptions when the saved label is "Slide N".
+  const imported = /\/snm_medical\/website\/cms-banner-(\d+)-[a-f0-9]{32}\.jpg$/.exec(reference);
+  if (imported) return heroPhotos[Number(imported[1])];
 }
 
 export function isRetiredPoster(reference: string) {

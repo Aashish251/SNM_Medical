@@ -197,12 +197,14 @@ const uploadFile = async (
     try {
       return await uploadFileToCloudinary(file, category, userId, userName);
     } catch (err) {
+      if (category === 'website') throw new Error('Website image storage unavailable');
       if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_DIR) throw new Error('File storage unavailable');
       logger.warn('Cloudinary unavailable, using local storage');
       return await saveFileToLocalDisk(file, category, userId, userName);
     }
   }
 
+  if (category === 'website') throw new Error('Website image storage unavailable');
   if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_DIR) throw new Error('File storage unavailable');
   logger.info('Cloudinary not configured, storing file locally.');
   return await saveFileToLocalDisk(file, category, userId, userName);

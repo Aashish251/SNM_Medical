@@ -56,6 +56,8 @@ VITE_API_BASE_URL=http://localhost:5000
 
 Vite exposes `VITE_*` values to the browser. Keep database credentials, JWT secrets and Cloudinary credentials on the backend. Never commit local environment files.
 
+Before starting the API with a new database, [initialize Website Content](#content-and-media-storage) once. Existing databases with a website revision are ready to use.
+
 ### 4. Start both services
 
 Open two terminals in the repository root. In **terminal 1**, run the following in PowerShell to enter the database password without echoing it and generate a temporary signing secret. Skip either assignment if you already supply that value through your development environment or `backend/.env`.
@@ -162,9 +164,22 @@ Before the first publication, public pages use the bundled content. Under **Vers
 
 ### Content and media storage
 
-The [content store](backend/src/services/websiteContentStore.js) uses `backend/var/website-content/` by default. For a single API instance, set `CMS_DATA_DIR` to a persistent directory outside the public web root. Multiple API instances need a shared store with transactional revision checks.
+The [content repository](backend/src/services/websiteContentRepository.js) stores snapshots in MySQL. Each draft has a contact row and ordered banner, About, Samagam and quote rows. The [six website tables](backend/migrations/20270102-website-content.sql) include an append-only history of revisions, editor IDs, timestamps and publication changes. The newest history entry selects the saved draft, current publication and previous publication. Saving and publishing use a transaction and reject stale revisions.
 
-Local uploads default to `backend/uploads/`. Set `UPLOAD_DIR` to change the location. For Cloudinary, supply `CLOUDINARY_URL` or all three of `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Back up the content directory and any locally stored media together.
+Website uploads require Cloudinary. Set `CLOUDINARY_URL` or all three of `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` on the backend. Photos go to `snm_medical/website`. MySQL stores their URLs. Keep Cloudinary originals available for older versions and back up MySQL. An upload failure leaves the current image unchanged.
+
+#### One-time setup
+
+For an existing site, pause edits on the old API and keep a backup of its content file and images. Run these commands from the repository root with the backend configured for the target database. The first command validates the source offline. The second creates the tables, copies the photos and verifies the saved versions.
+
+```powershell
+npm --prefix backend run migrate:website
+npm --prefix backend run migrate:website -- --apply
+```
+
+The importer reads `backend/var/website-content/content.json` by default. Set `CMS_DATA_DIR` for a different source directory and `UPLOAD_DIR` for legacy uploads. It preserves the existing revision, draft, publication and previous publication. It leaves the source files intact and keeps retired posters in the bundled archive. Repeating the import skips initialized databases. If an upload fails, retry the same command. The importer uses stable image IDs and never overwrites existing Cloudinary assets.
+
+For a **brand-new site** with no saved website file, run `npm --prefix backend run migrate:website -- --empty --apply` instead. This initializes revision 0 and the frontend displays the bundled defaults until the first publication. Start the updated API after setup. It reads and writes MySQL exclusively for Website Content.
 
 **Website images have public URLs as soon as they are uploaded**, even while the draft is unpublished. Only upload images intended for public display.
 

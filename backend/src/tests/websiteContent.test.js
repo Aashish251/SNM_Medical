@@ -1,14 +1,13 @@
-const fs = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
 const request = require("supertest");
 const express = require("express");
 const { createContentStore } = require("../services/websiteContentStore");
+const { createWebsiteRepository } = require("../services/websiteContentRepository");
+const { websiteTestPool } = require("./websiteTestPool");
 const { validateContent } = require("../services/websiteContentValidation");
 const { issueSession } = require("../services/session");
 const { promisePool } = require("../config/database");
-jest.mock("../config/database", () => ({ promisePool: { execute: jest.fn() } }));
-jest.mock("../config/cloudinary", () => ({ isCloudinaryConfigured: () => false }));
+jest.mock("../config/database", () => ({ promisePool: { execute: jest.fn(), getConnection: jest.fn() } }));
+jest.mock("../config/cloudinary", () => ({ isCloudinaryConfigured: () => true, cloudinary: { uploader: { upload: jest.fn() } } }));
 
 const initial = {
   banners: [{ id: "first", image: "builtin:banner:0", alt: "Camp entrance", visible: true },
@@ -22,29 +21,24 @@ const initial = {
 const root = "/api/website-content";
 const admin = { reg_id: 1, user_type: "admin", login_id: "cms-admin", password: "fixture" };
 const staff = { reg_id: 2, user_type: "ms", login_id: "cms-staff", password: "fixture" };
-let directory, app;
-const oldDirectory = process.env.CMS_DATA_DIR;
-const oldUploads = process.env.UPLOAD_DIR;
-beforeAll(async () => {
-  directory = await fs.mkdtemp(path.join(os.tmpdir(), "snm-cms-test-"));
-  process.env.CMS_DATA_DIR = directory;
-  process.env.UPLOAD_DIR = path.join(directory, "uploads");
-  promisePool.execute.mockImplementation(async (_sql, [id]) => [[admin, staff].filter((user) => user.reg_id === id)]);
+let pool, app;
+const { cloudinary } = require("../config/cloudinary");
+const empty = { revision: 0, draft: null, published: null, previous: null };
+beforeAll(() => {
   app = express();
   app.use(express.json());
   app.use(root, require("../routes/websiteContent"));
   app.use(require("../middlewares/error"));
 });
 beforeEach(async () => {
-  await fs.rm(path.join(directory, "content.json"), { force: true });
+  pool = websiteTestPool();
+  promisePool.execute.mockImplementation((sql, params) => sql.includes("website_")
+    ? pool.execute(sql, params)
+    : Promise.resolve([[admin, staff].filter(user => user.reg_id === params[0])]));
+  promisePool.getConnection.mockImplementation(() => pool.getConnection());
+  await createWebsiteRepository(pool).initialize(empty);
 });
-afterAll(async () => {
-  for (const [key, old] of [["CMS_DATA_DIR", oldDirectory], ["UPLOAD_DIR", oldUploads]]) {
-    if (old === undefined) delete process.env[key];
-    else process.env[key] = old;
-  }
-  await fs.rm(directory, { recursive: true, force: true });
-});
+afterEach(() => pool.close());
 const auth = (req, account = admin) => req.set("Authorization", "Bearer " + issueSession(account));
 
 test.each([["get", ""], ["get", "/profile-quotes"], ["put", "/draft"], ["post", "/publish"], ["post", "/restore"], ["post", "/images"]])(
@@ -70,7 +64,7 @@ test("public readers only see published selections, and rollback preserves an in
   expect(live.banners.map((b) => b.id)).toEqual(["first"]);
   expect(live.samagams[0].title).toBe("Samagam");
   expect(await getPublishedSamagamTitle()).toBe("Samagam");
-  expect((await createContentStore(directory).editor()).published).toEqual(initial);
+  expect((await createContentStore(createWebsiteRepository(pool)).editor()).published).toEqual(initial);
   const next = { ...initial, contact: { ...initial.contact, address: "Next road" } };
   await update("draft", 2, next);
   expect((await update("restore", 3)).body.draft).toEqual(next);
@@ -81,11 +75,14 @@ test("public readers only see published selections, and rollback preserves an in
 });
 
 test("concurrent saves reject stale edits", async () => {
-  const store = createContentStore(path.join(directory, "parallel"));
-  const results = await Promise.allSettled([1, 2].map(() => store.update("draft", { revision: 0, content: initial })));
+  const store = createContentStore(createWebsiteRepository(pool));
+  const results = await Promise.allSettled([1, 2].map(() => store.update("draft", { revision: 0, content: initial }, 1)));
   expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
   expect(results.find((r) => r.status === "rejected").reason.statusCode).toBe(409);
   expect((await store.editor()).revision).toBe(1);
+  expect((await pool.execute("SELECT version_id FROM website_contact"))[0]).toHaveLength(1);
+  expect((await pool.execute("SELECT editor_id, operation FROM website_content_history WHERE revision=1"))[0])
+    .toEqual([{ editor_id: 1, operation: "draft" }]);
 });
 
 test("publishes two profile quotes separately from the homepage, preserves them for older clients and restores the previous pair", async () => {
@@ -132,9 +129,46 @@ test.each([
 test("stores verified website images under their own media path and rejects invalid image files", async () => {
   const endpoint = root + "/admin/images";
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+  const url = "https://res.cloudinary.com/demo/image/upload/v123/snm_medical/website/banner.png";
+  cloudinary.uploader.upload.mockResolvedValueOnce({ secure_url: url });
   const result = await auth(request(app).post(endpoint)).attach("image", png, "banner.png");
   expect(result.status).toBe(201);
-  expect(result.body.image).toMatch(/^\/uploads\/website\/[\w-]+\.png$/);
-  expect(await fs.readFile(path.join(directory, result.body.image))).toEqual(png);
+  expect(result.body.image).toBe(url);
+  expect(cloudinary.uploader.upload).toHaveBeenCalledWith(expect.any(String),
+    expect.objectContaining({ folder: "snm_medical/website", overwrite: false }));
+  cloudinary.uploader.upload.mockRejectedValueOnce(new Error("Unavailable"));
+  expect((await auth(request(app).post(endpoint)).attach("image", png, "banner.png")).status).toBe(503);
   expect((await auth(request(app).post(endpoint)).attach("image", Buffer.from("text"), "banner.png")).status).toBe(400);
+});
+
+
+test("imports saved versions without changing the source or duplicating uploaded images", async () => {
+  const { migrate, checkSource } = require("../../scripts/migrate-website");
+  const fresh = websiteTestPool();
+  fresh.query = jest.fn(); // The test pool has already applied the schema.
+  const uploader = { upload: jest.fn(async (_, { public_id }) => ({
+    public_id: "snm_medical/website/" + public_id,
+    secure_url: "https://res.cloudinary.com/demo/image/upload/v1/snm_medical/website/" + public_id + ".jpg",
+  })) };
+  const original = { ...initial, banners: [...initial.banners, { ...initial.banners[0], id: "retired", image: "builtin:banner:5" }] };
+  const source = { revision: 15, draft: original, published: original, previous: { content: initial } };
+  const files = new Map([["builtin:banner:0", { file: "banner.jpg", publicId: "cms-banner-0" }]]);
+  try {
+    checkSource(source);
+    await migrate(fresh, source, files, { uploader });
+    await migrate(fresh, source, files, { uploader });
+    expect(uploader.upload).toHaveBeenCalledTimes(1);
+    expect(original.banners[0].image).toBe("builtin:banner:0");
+    const store = createContentStore(createWebsiteRepository(fresh));
+    const editor = await store.editor();
+    expect(editor.revision).toBe(15);
+    expect(editor.published.banners[0].image).toContain("res.cloudinary.com");
+    expect(editor.published.banners[2].image).toBe("builtin:banner:5");
+    expect(editor.draft).toEqual(editor.published);
+    const result = await store.update("restore", { revision: 15 }, 1);
+    expect(result.published.banners).toHaveLength(2);
+    expect(result.draft).toEqual(editor.draft);
+  } finally {
+    fresh.close();
+  }
 });

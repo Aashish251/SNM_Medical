@@ -59,6 +59,9 @@ it("shows the camp image, active event and optional link to the About section", 
     const { rerender } = render(<HeroSlider banners={camp} samagam={samagam} showAboutLink />);
     expect(screen.getByRole("img", { name: /volunteer doctor/ }).getAttribute("src")).toBe("/img/medical-sewa-camp.jpg");
     expect(screen.getByRole("link").getAttribute("href")).toBe("#about-medical-sewa");
+    const migrated = "https://res.cloudinary.com/demo/image/upload/v1/snm_medical/website/cms-banner-0-0123456789abcdef0123456789abcdef.jpg";
+    rerender(<HeroSlider banners={[{ ...camp[0], image: migrated }]} samagam={samagam} />);
+    expect(screen.getByRole("img", { name: /volunteer doctor/ }).getAttribute("src")).toBe(migrated);
     rerender(<HeroSlider banners={[]} samagam={samagam} />);
     expect(screen.getByRole("heading", { name: samagam.title })).toBeTruthy();
     expect(screen.getByText(samagam.subtitle)).toBeTruthy();
