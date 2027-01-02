@@ -1,4 +1,3 @@
-import React from "react";
 import {
   Select,
   SelectTrigger,
@@ -8,7 +7,7 @@ import {
 } from "@shared/components/ui/select";
 import { Label } from "@shared/components/ui/label";
 import { RequiredMark, FieldErrorText } from "./FormHelpers";
-import { Controller, Control, FieldValues, Path } from "react-hook-form";
+import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { validationRules } from "@shared/lib/formValidation";
 
 interface SelectOption {
@@ -81,6 +80,7 @@ export const SelectField = <T extends FieldValues>({
                   {/* Only add right padding when clear button will be shown (hasValue && not readOnly).
                       Otherwise keep normal padding so no extra empty space appears on the right. */}
                   <SelectTrigger
+                    ref={field.ref}
                     id={id}
                     className={`${hasValue && !readOnly ? "pr-8" : "pr-2"} font-medium text-gray-700`}
                   >

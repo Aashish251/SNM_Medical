@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@shared/components/ui/dialog";
-import type { Camp, CampFilters } from "../model/types";
+import type { CampFilters } from "../model/types";
 
 type FilterDialogProps = {
   open: boolean;

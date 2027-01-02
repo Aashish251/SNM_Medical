@@ -15,7 +15,6 @@ import {
 } from "../constants";
 import {
   createDefaultSearchPayload,
-  filterValuesToPayload,
   toSelectOptions,
   withNoneOption,
 } from "../lib/mappers";
@@ -44,13 +43,11 @@ export function useAdminMasterSearchPagination(
 }
 
 export function useAdminMasterSearchFilters(
-  pageLimit: number,
-  sortState: MasterSearchSortState
+  pageLimit: number
 ) {
   const [searchPayload, setSearchPayload] = useState<MasterSearchPayload>(() =>
     createDefaultSearchPayload(pageLimit)
   );
-  const [toolbarSearch, setToolbarSearch] = useState("");
 
   const { data: dropdownOption } = useGetRegistrationDropdownDataQuery();
   const [triggerGetCitiesByState] = useLazyGetCitiesByStateQuery();
@@ -135,41 +132,8 @@ export function useAdminMasterSearchFilters(
     }
   }, [form, loadCities, stateId]);
 
-  /** Debounced toolbar search → server `searchKey` (Admin list pattern). */
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const nextKey = toolbarSearch.trim();
-      setSearchPayload((prev) => {
-        if ((prev.searchKey ?? "") === nextKey) return prev;
-        return {
-          ...prev,
-          searchKey: nextKey,
-          page: 1,
-        };
-      });
-    }, 300);
-
-    return () => window.clearTimeout(timer);
-  }, [toolbarSearch]);
-
-  const onAdvancedSearch = useCallback(
-    (data: MasterSearchFilterValues) => {
-      setToolbarSearch(data.searchTerm);
-      setSearchPayload(
-        filterValuesToPayload(
-          data,
-          pageLimit,
-          sortState.column,
-          sortState.direction
-        )
-      );
-    },
-    [pageLimit, sortState.column, sortState.direction]
-  );
-
   const resetFilters = useCallback(() => {
     form.reset(DEFAULT_FILTER_VALUES);
-    setToolbarSearch("");
     setSearchPayload(
       createDefaultSearchPayload(pageLimit)
     );
@@ -179,9 +143,6 @@ export function useAdminMasterSearchFilters(
     form,
     searchPayload,
     setSearchPayload,
-    toolbarSearch,
-    setToolbarSearch,
-    onAdvancedSearch,
     resetFilters,
     departmentOptions,
     qualificationOptions,

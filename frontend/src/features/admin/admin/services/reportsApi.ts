@@ -145,6 +145,8 @@ export interface RegistrationReportData {
     grandTotal: number;
   };
   records?: RegistrationRecordDetail[];
+  recordsTotal?: number;
+  recordsTruncated?: boolean;
   generatedAt: string;
 }
 
@@ -238,7 +240,7 @@ export const reportsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getReportBuilder: builder.query<ReportBuilderResponse, ReportBuilderType>({
       query: (type) => `/api/reports/builder/${type}`,
-      providesTags: (_result, _error, type) => [{ type: "Reports", id: `BUILDER_${type}` }],
+      providesTags: (_result, _error, type) => ["WebsiteContent", { type: "Reports", id: `BUILDER_${type}` }],
     }),
 
     saveReportBuilder: builder.mutation<ReportBuilderResponse, { type: ReportBuilderType; data: ReportBuilderData }>({
@@ -284,7 +286,7 @@ export const reportsApi = baseApi.injectEndpoints({
           method: "GET",
         };
       },
-      providesTags: [{ type: "Reports", id: "REGISTRATION" }],
+      providesTags: ["WebsiteContent", { type: "Reports", id: "REGISTRATION" }],
     }),
 
     getDailyReport: builder.query<
@@ -309,7 +311,7 @@ export const reportsApi = baseApi.injectEndpoints({
           method: "GET",
         };
       },
-      providesTags: [{ type: "Reports", id: "DAILY" }],
+      providesTags: ["WebsiteContent", { type: "Reports", id: "DAILY" }],
     }),
 
     getMasterReport: builder.query<
@@ -335,7 +337,7 @@ export const reportsApi = baseApi.injectEndpoints({
           method: "GET",
         };
       },
-      providesTags: [{ type: "Reports", id: "MASTER" }],
+      providesTags: ["WebsiteContent", { type: "Reports", id: "MASTER" }],
     }),
   }),
   overrideExisting: false,

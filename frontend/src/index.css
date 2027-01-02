@@ -1,7 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/lora/wght-italic.css";
 
 html {
   scroll-padding-top: 100px;
+  scrollbar-gutter: stable;
 }
 
 @plugin "tailwindcss-animate";
@@ -10,6 +14,9 @@ html {
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sewa: "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sewa-display: "Lora Variable", Georgia, serif;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

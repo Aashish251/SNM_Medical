@@ -16,8 +16,6 @@ const uploadRegistrationFiles = async (files = {}) => {
       : Promise.resolve(null),
   ]);
 
-  if (profileImagePath) logger.info("Profile image uploaded", { path: profileImagePath });
-  if (certificatePath) logger.info("Certificate uploaded", { path: certificatePath });
 
   return { profileImagePath, certificatePath };
 };
@@ -77,6 +75,7 @@ exports.checkAvailability = async (req, res) => {
 };
 
 exports.registerUser = async (req, res, next) => {
+  const isAdmin = req.user?.userType === "admin";
   try {
     const files = req.files || {};
     const userData = req.body || {};
@@ -91,17 +90,18 @@ exports.registerUser = async (req, res, next) => {
       return sendResponse(res, 400, false, "No registration data provided");
     }
 
-    let filePaths = {};
-    try {
-      filePaths = await uploadRegistrationFiles(files);
-    } catch (uploadError) {
-      logger.error("File upload failed", { error: uploadError.message });
-      return sendResponse(res, 400, false, `File upload failed: ${uploadError.message}`);
-    }
-
-    const result = await registrationService.createUser(userData, filePaths);
-    return sendSuccess(res, "User registered successfully!", result, 201);
+    if (!isAdmin) delete userData.remark;
+    await registrationService.createUser(userData, () => uploadRegistrationFiles(files));
+    return sendSuccess(res, 'Registration request received.', null, 201);
   } catch (error) {
+    if (error.name === 'ConflictError' || error.code === 'ER_DUP_ENTRY' || /already registered|duplicate entry/i.test(error.message)) {
+      if (isAdmin) {
+        const message = error.name === 'ConflictError' ? error.message : 'Email or mobile number already registered.';
+        return sendError(res, message, 409);
+      }
+      // Public requests must not disclose whether a staff account exists.
+      return sendSuccess(res, 'Registration request received.', null, 201);
+    }
     next(error);
   }
 };

@@ -1,5 +1,5 @@
 import { baseApi } from "@shared/api/baseApi";
-import { GetUserProfileResponse } from "../type";
+import type { GetUserProfileResponse } from "../type";
 
 type UpdateProfileResponse = {
   success?: boolean;

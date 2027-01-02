@@ -7,6 +7,7 @@ import {
 import {
   dutyStatusMap,
   dutyStatusOptions,
+  locationFilterValue,
   shiftOptions,
 } from "./data/records";
 import { dutyChartColumns } from "./data/columns";
@@ -27,7 +28,10 @@ export function createDutyChartConfig(
   departmentOptions: DutyDepartmentOption[] = [],
   staffOptions: DutyStaffOption[] = []
 ): EntityListModuleConfig<DutyChartEntry> {
+  // Include historical locations and duties that predate location assignments.
+  const locations = new Map(data.map((entry) => [locationFilterValue(entry), entry.sewaLocation]));
   return {
+    ...handlers,
     title: "Duty Chart",
     description: "Manage and monitor staff duty assignments.",
     searchPlaceholder: "Filter duties by name...",
@@ -42,13 +46,13 @@ export function createDutyChartConfig(
       { columnId: "status", title: "Status", options: dutyStatusOptions },
       { columnId: "shift", title: "Shift", options: shiftOptions },
       { columnId: "department", title: "Department", options: departmentOptions },
+      {
+        columnId: "location",
+        title: "Seva Location",
+        options: Array.from(locations, ([value, label]) => ({ value, label })),
+      },
     ],
     formFields: [
-      {
-        name: "title",
-        label: "Samagam Title",
-        placeholder: "e.g., 58TH MAHARASHTRA NIRANKARI SANT SAMAGAM",
-      },
       {
         name: "date",
         label: "Date",
@@ -81,7 +85,7 @@ export function createDutyChartConfig(
     columns: dutyChartColumns,
     data,
     extraToolbarActions: (table) => (
-      <DutyChartExportActions table={table} entries={data} />
+      <DutyChartExportActions table={table} />
     ),
     renderDialogs: ({ open, setOpen, currentRow }) => {
       return (
@@ -115,7 +119,7 @@ export function createDutyChartConfig(
                 currentRow={currentRow}
                 confirmKey="name"
                 message={`This will permanently delete duty assignment for ${currentRow.name}.`}
-                onDelete={() => handlers.onDelete?.(currentRow)}
+                onDelete={() => void handlers.onDelete?.(currentRow)}
               />
               <EntityViewDialog
                 open={open === "view"}
@@ -127,6 +131,8 @@ export function createDutyChartConfig(
                   date: "Date",
                   shift: "Shift",
                   department: "Department",
+                  sewaLocationId: "Location ID",
+                  sewaLocation: "Seva Location",
                   name: "Staff Name",
                   contact: "Contact Number",
                   status: "Status",
@@ -137,8 +143,5 @@ export function createDutyChartConfig(
         </>
       );
     },
-    onCreate: handlers.onCreate,
-    onUpdate: handlers.onUpdate,
-    onDelete: handlers.onDelete,
   };
 }

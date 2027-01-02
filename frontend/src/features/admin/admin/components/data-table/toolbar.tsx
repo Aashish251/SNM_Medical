@@ -35,8 +35,8 @@ export function DataTableToolbar<TData>({
     table.getState().columnFilters.length > 0 || table.getState().globalFilter
 
   return (
-    <div className='flex items-center justify-between'>
-      <div className='flex flex-1 flex-col-reverse items-start gap-y-2 sm:flex-row sm:items-center sm:space-x-2'>
+    <div className='flex flex-wrap items-center justify-between gap-2'>
+      <div className='flex min-w-0 flex-auto flex-wrap items-center gap-2'>
         {searchKey ? (
           <Input
             placeholder={searchPlaceholder}
@@ -48,17 +48,17 @@ export function DataTableToolbar<TData>({
               const transformed = searchTransform ? searchTransform(raw) : raw
               table.getColumn(searchKey)?.setFilterValue(transformed)
             }}
-            className='h-8 w-37.5 lg:w-62.5'
+            className='h-9 w-full sm:w-37.5 lg:w-62.5'
           />
         ) : (
           <Input
             placeholder={searchPlaceholder}
             value={table.getState().globalFilter ?? ''}
             onChange={(event) => table.setGlobalFilter(event.target.value)}
-            className='h-8 w-37.5 lg:w-62.5'
+            className='h-9 w-full sm:w-37.5 lg:w-62.5'
           />
         )}
-        <div className='flex gap-x-2'>
+        <div className='flex flex-wrap gap-2'>
           {filters.map((filter) => {
             const column = table.getColumn(filter.columnId)
             if (!column) return null
@@ -86,7 +86,7 @@ export function DataTableToolbar<TData>({
           </Button>
         )}
       </div>
-      <div className='flex items-center gap-2'>
+      <div className='ms-auto flex max-w-full flex-wrap items-center gap-2'>
         {extraActions}
         <DataTableViewOptions table={table} />
       </div>

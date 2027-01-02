@@ -1,3 +1,4 @@
+const { isAdmin, isSelfOrAdmin } = require('../middlewares/role');
 const express = require('express');
 const router = express.Router();
 const authenticateToken = require('../middlewares/auth');
@@ -23,7 +24,7 @@ router.put('/update-role',
      #swagger.responses[401] = { description: 'Unauthorized' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
-  authenticateToken, userController.addUserRole
+  authenticateToken, isAdmin, userController.addUserRole
 );
 
 // Get User Profile 
@@ -44,7 +45,7 @@ router.get("/update-profile/:regId",
      #swagger.responses[404] = { description: 'User not found' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
-  authenticateToken, userController.getUserProfile
+  authenticateToken, isSelfOrAdmin, userController.getUserProfile
 );
 
 // Update User Profile (with optional file upload)
@@ -72,7 +73,7 @@ router.put("/update-profile/:regId",
      #swagger.responses[401] = { description: 'Unauthorized' }
      #swagger.responses[500] = { description: 'Internal server error' }
   */
-  authenticateToken, upload.fields([
+  authenticateToken, isSelfOrAdmin, upload.fields([
     { name: 'profilePic', maxCount: 1 },
     { name: 'certificate', maxCount: 1 }
   ]), userController.updateUserProfile
@@ -88,7 +89,7 @@ router.post('/normalize-paths',
      #swagger.responses[401] = { description: 'Unauthorized' }
      #swagger.responses[500] = { description: 'Failed to normalize paths' }
   */
-  authenticateToken, async (req, res) => {
+  authenticateToken, isAdmin, async (req, res) => {
     try {
       const result = await normalizeAllFilePaths();
       sendResponse(res, 200, true, result.message, result);
@@ -116,7 +117,7 @@ router.post('/normalize-paths/:regIds',
      #swagger.responses[401] = { description: 'Unauthorized' }
      #swagger.responses[500] = { description: 'Failed to normalize paths' }
   */
-  authenticateToken, async (req, res) => {
+  authenticateToken, isAdmin, async (req, res) => {
     try {
       const { regIds } = req.params;
       const idList = regIds.split(',').map(id => id.trim()).filter(id => id);

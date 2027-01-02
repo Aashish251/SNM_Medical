@@ -1,5 +1,5 @@
 import React from "react";
-import { Role } from "../hooks/useLoginForm";
+import type { Role } from "../hooks/useLoginForm";
 import { SNM_ADMIN_USERTYPE } from "@shared/constants";
 
 interface RoleButtonProps {

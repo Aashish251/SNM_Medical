@@ -39,7 +39,6 @@ export const useLoginForm = () => {
       setLoading(true);
 
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.identifier);
-      const isPhone = /^[6-9]\d{9}$/.test(data.identifier);
 
       const payload = {
         ...(isEmail

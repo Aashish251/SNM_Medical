@@ -2,7 +2,7 @@
 import { Button } from "@shared/components/ui/button";
 import { Link } from "react-router-dom";
 import type { TableConfig } from "@shared/components/DataTable/DataTable";
-import { User } from "@shared/types/CommonType";
+import type { User } from "../type";
 import { openDocumentView } from "@shared/utils/documentHelper";
 import { ROUTE_ADMIN_UPDATE_PROFILE } from "@admin/constants/routePaths";
 

@@ -48,6 +48,8 @@ type UseTableUrlStateParams = {
   >
 }
 
+const emptyColumnFilters: NonNullable<UseTableUrlStateParams["columnFilters"]> = []
+
 type UseTableUrlStateReturn = {
   // Global filter
   globalFilter?: string
@@ -73,15 +75,15 @@ export function useTableUrlState(
     navigate,
     pagination: paginationCfg,
     globalFilter: globalFilterCfg,
-    columnFilters: columnFiltersCfg = [],
+    columnFilters: columnFiltersCfg = emptyColumnFilters,
   } = params
 
-  const pageKey = paginationCfg?.pageKey ?? ('page' as string)
-  const pageSizeKey = paginationCfg?.pageSizeKey ?? ('pageSize' as string)
+  const pageKey = paginationCfg?.pageKey ?? 'page'
+  const pageSizeKey = paginationCfg?.pageSizeKey ?? 'pageSize'
   const defaultPage = paginationCfg?.defaultPage ?? 1
   const defaultPageSize = paginationCfg?.defaultPageSize ?? 10
 
-  const globalFilterKey = globalFilterCfg?.key ?? ('filter' as string)
+  const globalFilterKey = globalFilterCfg?.key ?? 'filter'
   const globalFilterEnabled = globalFilterCfg?.enabled ?? true
   const trimGlobal = globalFilterCfg?.trim ?? true
 
@@ -89,16 +91,16 @@ export function useTableUrlState(
   const initialColumnFilters: ColumnFiltersState = useMemo(() => {
     const collected: ColumnFiltersState = []
     for (const cfg of columnFiltersCfg) {
-      const raw = (search as SearchRecord)[cfg.searchKey]
+      const raw = search[cfg.searchKey]
       const deserialize = cfg.deserialize ?? ((v: unknown) => v)
       if (cfg.type === 'string') {
-        const value = (deserialize(raw) as string) ?? ''
+        const value = deserialize(raw)
         if (typeof value === 'string' && value.trim() !== '') {
           collected.push({ id: cfg.columnId, value })
         }
       } else {
         // default to array type
-        const value = (deserialize(raw) as unknown[]) ?? []
+        const value = deserialize(raw)
         if (Array.isArray(value) && value.length > 0) {
           collected.push({ id: cfg.columnId, value })
         }
@@ -111,8 +113,8 @@ export function useTableUrlState(
     useState<ColumnFiltersState>(initialColumnFilters)
 
   const pagination: PaginationState = useMemo(() => {
-    const rawPage = (search as SearchRecord)[pageKey]
-    const rawPageSize = (search as SearchRecord)[pageSizeKey]
+    const rawPage = search[pageKey]
+    const rawPageSize = search[pageSizeKey]
     const pageNum = typeof rawPage === 'number' ? rawPage : defaultPage
     const pageSizeNum =
       typeof rawPageSize === 'number' ? rawPageSize : defaultPageSize
@@ -125,7 +127,7 @@ export function useTableUrlState(
     const nextPageSize = next.pageSize
     navigate({
       search: (prev) => ({
-        ...(prev as SearchRecord),
+        ...prev,
         [pageKey]: nextPage <= defaultPage ? undefined : nextPage,
         [pageSizeKey]:
           nextPageSize === defaultPageSize ? undefined : nextPageSize,
@@ -135,7 +137,7 @@ export function useTableUrlState(
 
   const [globalFilter, setGlobalFilter] = useState<string | undefined>(() => {
     if (!globalFilterEnabled) return undefined
-    const raw = (search as SearchRecord)[globalFilterKey]
+    const raw = search[globalFilterKey]
     return typeof raw === 'string' ? raw : ''
   })
 
@@ -150,7 +152,7 @@ export function useTableUrlState(
           setGlobalFilter(value)
           navigate({
             search: (prev) => ({
-              ...(prev as SearchRecord),
+              ...prev,
               [pageKey]: undefined,
               [globalFilterKey]: value ? value : undefined,
             }),
@@ -170,12 +172,12 @@ export function useTableUrlState(
       const serialize = cfg.serialize ?? ((v: unknown) => v)
       if (cfg.type === 'string') {
         const value =
-          typeof found?.value === 'string' ? (found.value as string) : ''
+          typeof found?.value === 'string' ? found.value : ''
         patch[cfg.searchKey] =
           value.trim() !== '' ? serialize(value) : undefined
       } else {
         const value = Array.isArray(found?.value)
-          ? (found!.value as unknown[])
+          ? found.value
           : []
         patch[cfg.searchKey] = value.length > 0 ? serialize(value) : undefined
       }
@@ -183,7 +185,7 @@ export function useTableUrlState(
 
     navigate({
       search: (prev) => ({
-        ...(prev as SearchRecord),
+        ...prev,
         [pageKey]: undefined,
         ...patch,
       }),
@@ -194,13 +196,13 @@ export function useTableUrlState(
     pageCount: number,
     opts: { resetTo?: 'first' | 'last' } = { resetTo: 'first' }
   ) => {
-    const currentPage = (search as SearchRecord)[pageKey]
+    const currentPage = search[pageKey]
     const pageNum = typeof currentPage === 'number' ? currentPage : defaultPage
     if (pageCount > 0 && pageNum > pageCount) {
       navigate({
         replace: true,
         search: (prev) => ({
-          ...(prev as SearchRecord),
+          ...prev,
           [pageKey]: opts.resetTo === 'last' ? pageCount : undefined,
         }),
       })

@@ -35,6 +35,12 @@ const baseFormValues: FormValues = {
 };
 
 describe("formDataMappers", () => {
+  it("includes a remark only when requested and never fills in missing confirmation", () => {
+    const data = createRegistrationFormData({ ...baseFormValues, confirmPassword: "" }, { includeRemark: true });
+    expect(data.get("remark")).toBe("Updated profile");
+    expect(data.get("confirmPassword")).toBe("");
+  });
+
   it("builds registration FormData with credentials", () => {
     const formData = createRegistrationFormData(baseFormValues);
 

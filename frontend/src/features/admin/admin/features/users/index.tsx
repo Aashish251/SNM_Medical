@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@admin/components/layout/header";
@@ -7,7 +7,6 @@ import { ProfileDropdown } from "@admin/components/profile-dropdown";
 import { Search } from "@admin/components/search";
 import { ThemeSwitch } from "@admin/components/theme-switch";
 import { Button } from "@admin/components/ui/button";
-import { Badge } from "@admin/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -27,27 +26,26 @@ import {
   ProfessionalDetailsStep,
   LoginDetailsStep,
 } from "@widgets/registration-wizard";
-import { useRegisterUserMutation } from "@features/register/services";
+import { useCheckRegistrationAvailabilityMutation, useRegisterStaffMutation } from "@features/register/services";
 import { createRegistrationFormData } from "@entities/registration";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { trimFormValues } from "@shared/lib/formValidation";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import LoadingSpinner from "@shared/components/LoadingSpinner";
 import { ApiErrorDialog } from "@shared/components/ApiErrorDialog";
-import { toast as hotToast } from "react-hot-toast";
 import { toast as sonnerToast } from "sonner";
 import {
   UserPlus,
   ClipboardList,
   CheckCircle2,
   CalendarClock,
-  Sparkles,
   RotateCcw,
 } from "lucide-react";
 
 export function Users() {
-  const [triggerRegisterUser] = useRegisterUserMutation();
+  const [triggerRegisterUser] = useRegisterStaffMutation();
+  const [checkAvailability] = useCheckRegistrationAvailabilityMutation();
   const navigate = useNavigate();
   const [disabled, setDisabled] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -64,6 +62,8 @@ export function Users() {
     resetStep,
     dropdownOption,
     dropdownLoading,
+    dropdownError,
+    retryDropdowns,
     cities,
     citiesLoading,
     form,
@@ -107,11 +107,10 @@ export function Users() {
         userType: trimmedData.userType || "ms",
       };
 
-      const formData = createRegistrationFormData(registrationData);
+      const formData = createRegistrationFormData(registrationData, { includeRemark: true });
 
       await triggerRegisterUser(formData).unwrap();
-      hotToast.success("Medical staff member registered successfully!");
-      sonnerToast.success("Medical staff member registered successfully!");
+      sonnerToast.success("Staff registration request received.");
 
       setSuccessInfo({
         name: registrationData.fullName,
@@ -125,7 +124,8 @@ export function Users() {
     } catch (error) {
       setDisabled(false);
       reportError(error, { source: "admin-registration" });
-      const message = normalizeApiError(error).message;
+      const { message, status } = normalizeApiError(error);
+      if (status === 409) setCurrentStep(1);
       setSubmitError(message);
     }
   };
@@ -138,7 +138,7 @@ export function Users() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-6 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
         {/* Page Title & Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
           <div className="space-y-1">
@@ -146,7 +146,7 @@ export function Users() {
               <div className="p-2 rounded-xl bg-primary/10 text-primary">
                 <UserPlus className="h-6 w-6" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 Add New Registration
               </h1>
 
@@ -156,7 +156,7 @@ export function Users() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -194,11 +194,11 @@ export function Users() {
                     Registration Completed Successfully!
                   </h4>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    Medical staff member <strong className="text-foreground">{successInfo.name}</strong> ({successInfo.email}) has been enrolled in the directory.
+                    Medical staff member <strong className="text-foreground">{successInfo.name}</strong> ({successInfo.email}) has been registered and is awaiting approval.
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <div className="flex max-w-full flex-wrap items-center gap-2 self-start sm:self-center">
                 <Button
                   size="sm"
                   variant="outline"
@@ -223,12 +223,17 @@ export function Users() {
         </AnimatePresence>
 
         {/* Form Loading State */}
-        {dropdownLoading || !dropdownOption ? (
+        {dropdownError || (!dropdownLoading && !dropdownOption) ? (
+          <div className="p-6 text-center" role="alert">
+            <p>Unable to load the registration options.</p>
+            <Button type="button" variant="outline" onClick={() => void retryDropdowns()}>Retry</Button>
+          </div>
+        ) : dropdownLoading ? (
           <Card className="min-h-[400px] flex items-center justify-center">
             <LoadingSpinner />
           </Card>
         ) : (
-          <Card className="border border-border/80 shadow-sm bg-card overflow-hidden">
+          <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm">
             {/* Stepper Header */}
             <CardHeader className="bg-muted/30 border-b pb-6 pt-6">
               <div className="w-full max-w-4xl mx-auto">
@@ -243,26 +248,31 @@ export function Users() {
                   <CardTitle className="text-xl sm:text-2xl font-bold mt-2">
                     {STEPS[currentStep - 1]?.title} Details
                   </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm mt-1">
-                    {currentStep === 1 && "Fill in the candidate's personal and demographic information."}
-                    {currentStep === 2 && "Enter qualifications, department, availability, and experience."}
-                    {currentStep === 3 && "Configure security questions, password, and administrative remarks."}
-                  </CardDescription>
+                  {currentStep === 3 && (
+                    <CardDescription className="text-xs sm:text-sm mt-1">
+                      Configure security questions, password, and administrative remarks.
+                    </CardDescription>
+                  )}
                 </div>
               </div>
             </CardHeader>
 
             {/* Step Form Content */}
-            <CardContent className="p-0 sm:p-4">
+            <CardContent className="p-4 sm:p-6">
               <motion.form
-                onSubmit={form.handleSubmit(onSubmit)}
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (currentStep === 3 && !disabled) void form.handleSubmit(onSubmit)(event);
+                }}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="w-full"
+                className="@container/form w-full"
               >
                 {currentStep === 1 && (
                   <PersonalDetailsStep
+                    checkAvailability={async (identity) => (await checkAvailability(identity).unwrap()).data}
                     form={form}
                     dropdownOption={dropdownOption}
                     cities={cities}
@@ -283,15 +293,14 @@ export function Users() {
                 )}
 
                 {currentStep === 3 && (
-                  <div className="p-4 sm:p-8">
-                    <LoginDetailsStep
-                      form={form}
-                      prevStep={prevStep}
-                      disabled={disabled}
-                      setDisabled={setDisabled}
-                      reset={() => resetStep(3)}
-                    />
-                  </div>
+                  <LoginDetailsStep
+                    allowRemark
+                    form={form}
+                    prevStep={prevStep}
+                    disabled={disabled}
+                    setDisabled={setDisabled}
+                    reset={() => resetStep(3)}
+                  />
                 )}
               </motion.form>
             </CardContent>

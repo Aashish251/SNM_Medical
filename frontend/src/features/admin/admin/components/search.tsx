@@ -15,7 +15,7 @@ export function Search({
       variant='outline'
       size='sm'
       className={cn(
-        'group h-8 w-full min-w-0 flex-1 justify-start gap-2 bg-muted/25 font-normal text-muted-foreground shadow-none hover:bg-accent sm:w-40 md:flex-none lg:w-52 xl:w-64',
+        'group h-8 w-full min-w-0 flex-1 justify-start gap-2 bg-muted/25 font-normal text-muted-foreground shadow-none hover:bg-accent sm:max-w-40 lg:max-w-52 xl:max-w-64',
         className
       )}
       aria-keyshortcuts='Meta+K Control+K'

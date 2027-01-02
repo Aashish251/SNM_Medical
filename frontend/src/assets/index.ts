@@ -3,10 +3,10 @@ export const SNM_WEBSITE_LOGO = "/img/snmlogo.jpeg";
 export const SNM_LOGO_SVG = "/img/snmlogo.svg";
 
 //  Hero / Banner images
-export const HOME_HERO_BANNER_IMAGE1 = "/img/Banner1.jpg";
-export const HOME_HERO_BANNER_IMAGE2 = "/img/Banner2.jpg";
-export const HOME_HERO_BANNER_IMAGE3 = "/img/Banner3.jpg";
-export const HOME_HERO_BANNER_IMAGE4 = "/img/Banner4.jpg";
+export const HOME_HERO_BANNER_IMAGE1 = "/img/medical-sewa-camp.jpg";
+export const HOME_HERO_BANNER_IMAGE2 = "/img/medical-sewa-donation.jpg";
+export const HOME_HERO_BANNER_IMAGE3 = "/img/medical-sewa-vision.jpg";
+export const HOME_HERO_BANNER_IMAGE4 = "/img/medical-sewa-dispensary.jpg";
 export const HOME_HERO_BANNER_IMAGE5 = "/img/Banner5.jpg";
 export const HOME_HERO_BANNER_IMAGE6 = "/img/Banner6.jpg";
 export const HOME_HERO_BANNER_IMAGE7 = "/img/Banner7.jpg";

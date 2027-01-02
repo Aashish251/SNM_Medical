@@ -19,6 +19,7 @@ const ARRAY_FILTER_KEYS = new Set([
   "gender",
   "priority",
   "department",
+  "location",
   "shift",
   "recordType",
   "type",
@@ -54,7 +55,9 @@ function serializeSearchRecord(record: Record<string, unknown>): URLSearchParams
     if (typeof value === "number" && value === 1 && key === "page") return;
     if (typeof value === "number" && value === 10 && key === "pageSize") return;
 
-    params.set(key, String(value));
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      params.set(key, String(value));
+    }
   });
 
   return params;

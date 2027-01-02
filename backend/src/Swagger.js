@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const swaggerAutogen = require('swagger-autogen')();
 
 const doc = {
@@ -10,9 +12,7 @@ const doc = {
       email: 'support@snmmedical.com'
     }
   },
-  host: 'localhost:5000',
   basePath: '/',
-  schemes: ['http'],
   consumes: ['application/json', 'multipart/form-data'],
   produces: ['application/json'],
   tags: [
@@ -60,12 +60,13 @@ const doc = {
     },
     ForgotPasswordRequest: {
       $email: 'john.doe@example.com',
-      $mobileNumber: '9876543210',
-      $dateOfBirth: '1990-01-01'
+      $mobileNo: '9876543210',
+      favoriteFood: 'Example', childhoodNickname: 'Example', motherMaidenName: 'Example', hobbies: 'Example'
     },
     ResetPasswordRequest: {
-      $regId: 1,
-      $newPassword: 'NewPassword123!'
+      $resetToken: '<single-use recovery token>',
+      $newPassword: 'NewPassword123!',
+      $confirmPassword: 'NewPassword123!'
     },
     RegistrationRequest: {
       $firstName: 'John',
@@ -73,7 +74,6 @@ const doc = {
       $email: 'john.doe@example.com',
       $password: 'Password123!',
       $mobileNumber: '9876543210',
-      $role: 'medical_staff',
       gender: 'Male',
       dateOfBirth: '1990-01-01',
       stateId: 1,
@@ -168,18 +168,21 @@ const doc = {
   }
 };
 
-const outputFile = './swagger-output.json';
+const outputFile = path.join(__dirname, 'swagger-output.json');
 
 const routes = [
-  './src/server.js'
+  path.join(__dirname, 'server.js').split(path.sep).join('/')
 ];
 
 /* NOTE: If you are using the express Router, you must pass in the 'routes' only the 
 root file where the route starts, such as index.js, app.js, routes.js, etc ... */
 
 // Generate swagger documentation
-swaggerAutogen(outputFile, routes, doc).then(() => {
-    console.log('Swagger documentation generated successfully');
-    // Optionally require and run your server here
-    // require('./server.js');
+swaggerAutogen(outputFile, routes, doc).then(result => {
+  if (!result?.success) throw new Error('API documentation generation failed');
+  // Swagger 2 resolves omitted host and schemes against the serving origin.
+  const spec = result.data;
+  delete spec.host;
+  delete spec.schemes;
+  fs.writeFileSync(outputFile, JSON.stringify(spec, null, 2) + '\n');
 });

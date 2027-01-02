@@ -1,7 +1,7 @@
 import React from "react";
 import { Input } from "@shared/components/ui/input";
 import { FieldErrorText, RequiredMark } from "./FormHelpers";
-import { UseFormRegisterReturn, FieldError } from "react-hook-form";
+import type { UseFormRegisterReturn, FieldError } from "react-hook-form";
 
 interface NumberFieldProps {
   label: string;

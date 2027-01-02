@@ -1,4 +1,4 @@
-import React from "react";
+import { DashboardStatCard } from "./dashboard-stat-card";
 import {
   Card,
   CardContent,
@@ -13,6 +13,7 @@ import { RegistrationTrendChart } from "./registration-trend-chart";
 import type {
   AdminDashboardSummary,
   DashboardStatsData,
+  DepartmentStatItem,
   PatientRegistrationItem,
   BloodDriveItem,
 } from "../services/dashboardApi";
@@ -26,47 +27,6 @@ interface DashboardAnalyticsTabProps {
   isLoading?: boolean;
 }
 
-function AnalyticsStatCard({
-  label,
-  value,
-  change,
-  icon: Icon,
-  color = "#2563EB",
-}: {
-  label: string;
-  value: string | number;
-  change: string;
-  icon?: React.ElementType;
-  color?: string;
-}) {
-  return (
-    <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:shadow-md dark:border-slate-800 dark:bg-card">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </CardTitle>
-        {Icon && (
-          <div
-            className="flex size-8 items-center justify-center rounded-lg"
-            style={{
-              backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
-              color,
-            }}
-          >
-            <Icon className="size-4" />
-          </div>
-        )}
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
-          {typeof value === "number" ? value.toLocaleString() : value}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">{change}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function DashboardAnalyticsTab({
   summary,
   dashboardStats,
@@ -76,59 +36,45 @@ export function DashboardAnalyticsTab({
 }: DashboardAnalyticsTabProps) {
   const departmentStats = dashboardStats?.departmentStats || dashboardStats?.stats;
 
-  const totalStaff = React.useMemo(() => {
-    if (summary?.medicalStaff) return summary.medicalStaff;
-    if (departmentStats?.length) {
-      return departmentStats.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-    }
-    return 53;
-  }, [summary, departmentStats]);
-
-  const topDepartment = React.useMemo(() => {
-    if (!departmentStats || departmentStats.length === 0) return { title: "Nursing", value: 14 };
-    return [...departmentStats].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))[0];
-  }, [departmentStats]);
-
-  const totalCamps = bloodDrives?.length ?? 12;
-  const estimatedPatientsServed = recentPatients?.length
-    ? (recentPatients.length * 48 + 1200).toLocaleString()
-    : "2,850";
-  const estimatedBloodUnits = (totalCamps * 45).toLocaleString();
+  const unavailable = isLoading ? "Loading..." : "Unavailable";
+  const topDepartment = departmentStats?.reduce<DepartmentStatItem | undefined>(
+    (largest, item) => !largest || Number(item.value) > Number(largest.value) ? item : largest, undefined
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 @3xl/content:space-y-6">
       {/* Dynamic Key Analytics Metrics */}
       <section className="space-y-4">
         <SectionHeader
           title="Executive Performance Metrics"
           description="High-level operational indicators across medical departments and outreach programs."
         />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <AnalyticsStatCard
-            label="Total Active Staff"
-            value={totalStaff}
-            change={`Across ${departmentStats?.length || 12} specialized departments`}
+        <div className="grid gap-3 @md/content:grid-cols-2 @3xl/content:gap-4 @5xl/content:grid-cols-4">
+          <DashboardStatCard
+            label="Registered Medical Staff"
+            value={summary?.medicalStaff ?? unavailable}
+            description="Includes pending approvals"
             icon={Users}
             color="#2563EB"
           />
-          <AnalyticsStatCard
+          <DashboardStatCard
             label="Leading Department"
-            value={topDepartment.title}
-            change={`${topDepartment.value} assigned Sewadars`}
+            value={topDepartment?.title ?? (departmentStats ? "None" : unavailable)}
+            description={topDepartment ? `${topDepartment.value} assigned Sewadars` : ""}
             icon={Award}
             color="#8B5CF6"
           />
-          <AnalyticsStatCard
-            label="Blood Drives Conducted"
-            value={totalCamps}
-            change={`${estimatedBloodUnits} estimated units collected`}
+          <DashboardStatCard
+            label="Recorded Blood Drives"
+            value={bloodDrives?.length ?? unavailable}
+            description="Scheduled blood drives"
             icon={Droplets}
             color="#EF4444"
           />
-          <AnalyticsStatCard
-            label="Patients Served"
-            value={estimatedPatientsServed}
-            change="Across regular OPD and mobile camps"
+          <DashboardStatCard
+            label="Patient Visits"
+            value={recentPatients?.length ?? unavailable}
+            description="Recorded patient registrations"
             icon={Activity}
             color="#10B981"
           />
@@ -139,7 +85,7 @@ export function DashboardAnalyticsTab({
       <section className="space-y-4">
         <SectionHeader
           title="Department Analytics"
-          description="Interactive breakdown of staff allocation and resource utilization."
+          description="Registrations with a department assignment across all roles."
         />
         <DepartmentCharts departmentStats={departmentStats} />
       </section>
@@ -148,7 +94,7 @@ export function DashboardAnalyticsTab({
       <section className="space-y-4">
         <SectionHeader
           title="Registration Trends"
-          description="Monthly patient registration volume and year-over-year progression."
+          description="Monthly patient visits over the last twelve months."
         />
         <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-card">
           <CardHeader>
@@ -160,7 +106,7 @@ export function DashboardAnalyticsTab({
             </CardDescription>
           </CardHeader>
           <CardContent className="ps-2">
-            <RegistrationTrendChart />
+            {recentPatients ? <RegistrationTrendChart dates={recentPatients.map((p) => p.date)} /> : unavailable}
           </CardContent>
         </Card>
       </section>
@@ -169,7 +115,7 @@ export function DashboardAnalyticsTab({
       <section className="space-y-4">
         <SectionHeader
           title="Camp & Outreach Activity"
-          description="Community health camps, mobile dispensary units, and patient footfall."
+          description="Scheduled blood drives over the last seven days."
         />
         <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-card">
           <CardHeader>
@@ -177,11 +123,11 @@ export function DashboardAnalyticsTab({
               Weekly Camp Activity
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
-              Camps conducted vs. patients treated over the week
+              Number of blood drives by scheduled date
             </CardDescription>
           </CardHeader>
           <CardContent className="px-6">
-            <CampActivityChart />
+            {bloodDrives ? <CampActivityChart dates={bloodDrives.map((d) => d.driveDate)} /> : unavailable}
           </CardContent>
         </Card>
       </section>

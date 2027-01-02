@@ -1,5 +1,5 @@
 import { baseApi } from "@shared/api/baseApi";
-import { StatItem, UserDetails } from "../type";
+import type { StatItem, UserDetails } from "../type";
 
 // shape your API actually returns
 type DashboardStatsResponse = { data: { stats: StatItem[] } };

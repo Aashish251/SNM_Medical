@@ -4,8 +4,8 @@ export function MasterLocation() {
   return (
     <MasterTablePage
       module="sewalocation"
-      title="Locations"
-      description="Locations currently stored in the database."
+      title="Seva Location"
+      description="Seva Locations currently stored in the database."
     />
   );
 }

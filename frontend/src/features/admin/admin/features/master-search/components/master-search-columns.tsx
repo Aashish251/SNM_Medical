@@ -1,15 +1,9 @@
 import { Link } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal, ArrowUpDown, ArrowUp, ArrowDown, Check } from "lucide-react";
+import { Pencil, ArrowUpDown, ArrowUp, ArrowDown, Check } from "lucide-react";
 import { Button } from "@admin/components/ui/button";
 import { Checkbox } from "@admin/components/ui/checkbox";
 import { Avatar, AvatarFallback } from "@admin/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@admin/components/ui/dropdown-menu";
 import {
   ROUTE_ADMIN_PROFILE,
   ROUTE_ADMIN_PROFILE_EDIT,
@@ -20,7 +14,6 @@ import { openDocumentView } from "@shared/utils/documentHelper";
 type CreateMasterSearchColumnsOptions = {
   onApprove: (regId: string | number) => void;
   isApproving: boolean;
-  currentUserId?: string | number;
 };
 
 function yesNo(value: unknown) {
@@ -30,7 +23,6 @@ function yesNo(value: unknown) {
 export function createMasterSearchColumns({
   onApprove,
   isApproving,
-  currentUserId,
 }: CreateMasterSearchColumnsOptions): ColumnDef<MasterSearchUser>[] {
   return [
     // 1. Checkbox
@@ -68,10 +60,7 @@ export function createMasterSearchColumns({
       header: "Action",
       cell: ({ row }) => {
         const user = row.original;
-        const isApproved =
-          user.status === "approved" ||
-          user.isApproved === 1 ||
-          user.isApproved === ("1" as unknown);
+        const isApproved = user.status === "approved";
 
         if (user.isDeleted === 1 || user.isDeleted === "1") {
           return (
@@ -129,7 +118,6 @@ export function createMasterSearchColumns({
       },
       cell: ({ row }) => {
         const user = row.original;
-        const isCurrentUser = String(user.regId) === String(currentUserId);
         const name = `${user.title ? user.title + " " : ""}${user.fullName}`;
         const initials =
           (user.fullName || "User")
@@ -281,10 +269,15 @@ export function createMasterSearchColumns({
       header: "Status",
       cell: ({ row }) => {
         const user = row.original;
-        const isApproved =
-          user.status === "approved" ||
-          user.isApproved === 1 ||
-          user.isApproved === ("1" as unknown);
+        const isApproved = user.status === "approved";
+
+        if (user.status === "deleted") {
+          return (
+            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+              Deleted
+            </span>
+          );
+        }
 
         if (isApproved) {
           return (
@@ -336,64 +329,14 @@ export function createMasterSearchColumns({
     {
       id: "actions",
       header: "Edit Profile",
-      cell: ({ row }) => {
-        const user = row.original;
-        const isCurrentUser = String(user.regId) === String(currentUserId);
-        const isApproved =
-          user.status === "approved" ||
-          user.isApproved === 1 ||
-          user.isApproved === ("1" as unknown);
-
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              <DropdownMenuItem asChild>
-                <Link
-                  to={ROUTE_ADMIN_PROFILE}
-                  state={{ userId: user.regId }}
-                >
-                  View Profile
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link
-                  to={ROUTE_ADMIN_PROFILE_EDIT}
-                  state={{ userId: user.regId }}
-                >
-                  Edit Profile
-                </Link>
-              </DropdownMenuItem>
-              {!isApproved && (
-                <DropdownMenuItem
-                  disabled={isApproving}
-                  onClick={() => onApprove(user.regId)}
-                  className="font-medium text-emerald-600 focus:text-emerald-700"
-                >
-                  Approve User
-                </DropdownMenuItem>
-              )}
-              {user.certificateDocPath && (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    void openDocumentView(user.regId);
-                  }}
-                >
-                  View Certificate
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-      },
+      cell: ({ row }) => (
+        <Button asChild variant="ghost" size="icon" className="size-8">
+          <Link to={`${ROUTE_ADMIN_PROFILE_EDIT}?userId=${encodeURIComponent(row.original.regId)}`}
+            aria-label={`Edit profile for ${row.original.fullName}`} title="Edit Profile">
+            <Pencil className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      ),
       enableSorting: false,
       enableHiding: false,
     },

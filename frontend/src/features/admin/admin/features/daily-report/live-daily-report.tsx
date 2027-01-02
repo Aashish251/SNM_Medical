@@ -1,23 +1,18 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useSamagamReportTitle } from "../reports-common/useSamagamReportTitle";
+import { ReportLayout, ReportToolbar } from "../reports-common/ReportLayout";
+import { downloadSpreadsheet } from "../reports-common/spreadsheet";
+import { escapeReportHtml, printHtmlDocument } from "../reports-common/reportExportUtils";
+import { useState, useMemo, useEffect } from "react";
 import {
-  Printer,
-  FileSpreadsheet,
   Plus,
   Trash2,
   Calendar,
-  Building2,
 } from "lucide-react";
 import {
   useGetReportMetadataQuery,
 } from "../../services/reportsApi";
 import { useGetMasterRecordsQuery } from "../master/services/masterDataApi";
 import { TableSearchableSelect } from "../reports-common/TableSearchableSelect";
-import { Header } from "@admin/components/layout/header";
-import { Main } from "@admin/components/layout/main";
-import { ProfileDropdown } from "@admin/components/profile-dropdown";
-import { Search } from "@admin/components/search";
-import { ThemeSwitch } from "@admin/components/theme-switch";
-import { Button } from "@admin/components/ui/button";
 
 const FALLBACK_LOCATIONS = [
   "Dispensary-1",
@@ -40,7 +35,6 @@ const LS_KEY_DAILY = "report_daily";
 interface StoredDaily {
   createdAt: number;
   data: {
-    samagamName: string;
     reportDate: string;
     rows: DailyRow[];
     savedLocations?: string[];
@@ -49,26 +43,49 @@ interface StoredDaily {
 
 const getStoredDaily = (): StoredDaily | null => {
   try {
-    const raw = localStorage.getItem(LS_KEY_DAILY);
+    const raw = sessionStorage.getItem(LS_KEY_DAILY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.createdAt || !parsed?.data) {
-      localStorage.removeItem(LS_KEY_DAILY);
+      sessionStorage.removeItem(LS_KEY_DAILY);
       return null;
     }
     // Auto-delete if older than 24 hours
     if (Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-      localStorage.removeItem(LS_KEY_DAILY);
+      sessionStorage.removeItem(LS_KEY_DAILY);
       return null;
+    }
+    // Migrate legacy rows that only have `values` indexed array using savedLocations
+    if (Array.isArray(parsed.data.rows)) {
+      const locList =
+        Array.isArray(parsed.data.savedLocations) && parsed.data.savedLocations.length > 0
+          ? parsed.data.savedLocations
+          : FALLBACK_LOCATIONS;
+      parsed.data.rows = parsed.data.rows.map((row: DailyRow) => {
+        const locValues: Record<string, number> = { ...(row.locationValues || {}) };
+        if (Array.isArray(row.values)) {
+          locList.forEach((loc: string, idx: number) => {
+            if (locValues[loc] === undefined && row.values[idx] !== undefined) {
+              locValues[loc] = Number(row.values[idx]) || 0;
+            }
+          });
+        }
+        return {
+          ...row,
+          locationValues: locValues,
+          values: locList.map((loc: string) => locValues[loc] ?? 0),
+        };
+      });
     }
     return parsed;
   } catch {
-    localStorage.removeItem(LS_KEY_DAILY);
+    sessionStorage.removeItem(LS_KEY_DAILY);
     return null;
   }
 };
 
 export function LiveDailyReport() {
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterDepts } = useGetMasterRecordsQuery({
     module: "department",
     search: "",
@@ -131,9 +148,6 @@ export function LiveDailyReport() {
     return FALLBACK_LOCATIONS;
   }, [masterLocations, metaResponse, storedDaily]);
 
-  const [samagamName, setSamagamName] = useState(
-    () => storedDaily?.data?.samagamName || "60TH MAHARASHTRA NIRANKARI SANT SAMAGAM"
-  );
   const [reportDate, setReportDate] = useState(
     () => storedDaily?.data?.reportDate || ""
   );
@@ -147,7 +161,7 @@ export function LiveDailyReport() {
   // Auto-save to localStorage on every change (inputs only, not totals)
   useEffect(() => {
     try {
-      const existingRaw = localStorage.getItem(LS_KEY_DAILY);
+      const existingRaw = sessionStorage.getItem(LS_KEY_DAILY);
       let createdAt = Date.now();
       if (existingRaw) {
         try {
@@ -157,12 +171,11 @@ export function LiveDailyReport() {
           }
         } catch {}
       }
-      localStorage.setItem(
+      sessionStorage.setItem(
         LS_KEY_DAILY,
         JSON.stringify({
           createdAt,
           data: {
-            samagamName,
             reportDate,
             rows,
             savedLocations: locationColumns,
@@ -172,20 +185,20 @@ export function LiveDailyReport() {
     } catch (e) {
       console.error("Failed to save daily report to localStorage", e);
     }
-  }, [samagamName, reportDate, rows, locationColumns]);
+  }, [reportDate, rows, locationColumns]);
 
   // Auto-delete saved data after 24 hours (checked once a minute)
   useEffect(() => {
     const checkExpiry = () => {
-      const raw = localStorage.getItem(LS_KEY_DAILY);
+      const raw = sessionStorage.getItem(LS_KEY_DAILY);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (parsed?.createdAt && Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-            localStorage.removeItem(LS_KEY_DAILY);
+            sessionStorage.removeItem(LS_KEY_DAILY);
           }
         } catch {
-          localStorage.removeItem(LS_KEY_DAILY);
+          sessionStorage.removeItem(LS_KEY_DAILY);
         }
       }
     };
@@ -193,44 +206,24 @@ export function LiveDailyReport() {
     return () => clearInterval(timer);
   }, []);
 
-  // Ensure rows have values initialized to match locationColumns length WITHOUT truncating
+  // Ensure rows have values and locationValues initialized to match locationColumns
   useEffect(() => {
     if (isLoadingLocations) return;
-    const targetLen = locationColumns.length;
     setRows((prev) =>
       prev.map((r) => {
-        // Only expand if values is shorter than targetLen; NEVER truncate longer arrays!
-        if (!r.values || r.values.length < targetLen) {
-          const newVals = new Array(targetLen).fill(0);
-          if (Array.isArray(r.values)) {
-            r.values.forEach((v, i) => {
-              newVals[i] = Number(v) || 0;
-            });
+        const newLocValues: Record<string, number> = { ...(r.locationValues || {}) };
+        locationColumns.forEach((loc) => {
+          if (newLocValues[loc] === undefined) {
+            newLocValues[loc] = 0;
           }
-          if (r.locationValues) {
-            locationColumns.forEach((loc, i) => {
-              if (r.locationValues?.[loc] !== undefined) {
-                newVals[i] = r.locationValues[loc];
-              }
-            });
-          }
-          return { ...r, values: newVals };
-        }
-        return r;
+        });
+        const newVals = locationColumns.map((loc) => newLocValues[loc] ?? 0);
+        return { ...r, values: newVals, locationValues: newLocValues };
       })
     );
   }, [locationColumns, isLoadingLocations]);
 
-  // Date Title formatted as en-GB (DD/MM/YYYY)
-  const dateTitle = useMemo(() => {
-    if (!reportDate) return "DAILY REPORT CHART";
-    try {
-      const formatted = new Date(reportDate).toLocaleDateString("en-GB");
-      return `DAILY REPORT CHART - ${formatted}`;
-    } catch {
-      return "DAILY REPORT CHART";
-    }
-  }, [reportDate]);
+  const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(reportDate) ? reportDate.split("-").reverse().join("/") : "";
 
   // Add new row
   const addRow = (index?: number) => {
@@ -270,10 +263,9 @@ export function LiveDailyReport() {
     );
   };
 
-  // Update number value (stores in both indexed array and by location name)
+  // Update number value (stores by location name and synchronizes array)
   const handleValueChange = (
     id: string,
-    valIdx: number,
     locName: string,
     rawVal: string
   ) => {
@@ -281,19 +273,11 @@ export function LiveDailyReport() {
     setRows((prev) =>
       prev.map((r) => {
         if (r.id === id) {
-          const targetLen = Math.max(locationColumns.length, r.values?.length || 0, valIdx + 1);
-          const newVals = new Array(targetLen).fill(0);
-          if (Array.isArray(r.values)) {
-            r.values.forEach((v, i) => {
-              newVals[i] = Number(v) || 0;
-            });
-          }
-          newVals[valIdx] = num;
-
           const newLocValues = { ...(r.locationValues || {}) };
           if (locName) {
             newLocValues[locName] = num;
           }
+          const newVals = locationColumns.map((loc) => newLocValues[loc] ?? 0);
           return { ...r, values: newVals, locationValues: newLocValues };
         }
         return r;
@@ -301,16 +285,14 @@ export function LiveDailyReport() {
     );
   };
 
-  // Column totals
+  // Column totals - read counts only by location identity
   const totals = useMemo(() => {
     const numCols = locationColumns.length || 1;
     const t = new Array(numCols).fill(0);
     rows.forEach((r) => {
       if (r.department) {
         locationColumns.forEach((loc, idx) => {
-          const val = r.locationValues?.[loc] !== undefined
-            ? r.locationValues[loc]
-            : r.values?.[idx];
+          const val = r.locationValues?.[loc] ?? 0;
           t[idx] += Number(val) || 0;
         });
       }
@@ -322,84 +304,49 @@ export function LiveDailyReport() {
     return totals.reduce((sum, v) => sum + v, 0);
   }, [totals]);
 
-  // Print function matching DailyReport.html
+  function reportTable(format: "print" | "excel") {
+    const departments = rows.filter((row) => row.department);
+    const body = departments.map((row) => `<tr><td>${escapeReportHtml(row.department)}</td>
+      ${locationColumns.map((loc) => `<td>${escapeReportHtml(row.locationValues?.[loc] ?? 0)}</td>`).join("")}</tr>`).join("");
+    const blankRow = `<tr>${"<td></td>".repeat(locationColumns.length + 1)}</tr>`;
+    return `<table><thead>
+      ${format === "excel" && displayDate ? `<tr><th colspan="${locationColumns.length + 1}">Date: ${displayDate}</th></tr>` : ""}
+      <tr><th>Department</th>${locationColumns.map((loc) => `<th>${escapeReportHtml(loc)}</th>`).join("")}</tr>
+      </thead><tbody>${body || (format === "print" ? blankRow : "")}</tbody>
+      <tfoot><tr><td>TOTAL</td>${totals.map((total) => `<td>${total}</td>`).join("")}</tr>
+      ${format === "excel" ? `<tr class="total"><th colspan="${locationColumns.length}">Grand Total</th><td>${grandTotal}</td></tr>` : ""}
+      </tfoot></table>`;
+  }
+
   const preparePrint = () => {
-    window.print();
+    printHtmlDocument(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Daily Report Chart</title>
+      <style>
+        @page { size: landscape; margin: 12mm }
+        body { margin: 0; color: #000; font: 11pt Arial, sans-serif }
+        h1, h2, p { margin: 0 0 4pt; text-align: center; break-after: avoid }
+        h1, h2 { font-size: 18pt; text-transform: uppercase; overflow-wrap: anywhere }
+        table { width: 100%; border-collapse: collapse; margin-top: 10pt; table-layout: fixed }
+        th, td { border: 1pt solid black; padding: 6pt 3pt; text-align: center; overflow-wrap: anywhere }
+        tbody td { height: 18pt }
+        tr { break-inside: avoid }
+        thead { display: table-header-group }
+        tfoot { display: table-row-group; font-weight: bold }
+      </style></head><body>
+      ${title ? `<h1>${escapeReportHtml(title)}</h1>` : ""}
+      <h2>DAILY REPORT CHART</h2>${displayDate ? `<p>Date: ${displayDate}</p>` : ""}
+      ${reportTable("print")}</body></html>`);
   };
 
-  // Excel Export matching DailyReport.html
-  const exportToExcel = () => {
-    let html = "<table border='1'>";
-    html += `
-      <tr>
-        <th colspan="${locationColumns.length + 1}">${samagamName}</th>
-      </tr>
-      <tr>
-        <th colspan="${locationColumns.length + 1}">${dateTitle}</th>
-      </tr>
-      <tr>
-        <th>Department</th>
-        ${locationColumns.map((loc) => `<th>${loc}</th>`).join("")}
-      </tr>
-    `;
-
-    rows.forEach((r) => {
-      if (r.department) {
-        html += `
-          <tr>
-            <td>${r.department}</td>
-            ${locationColumns.map((loc, idx) => {
-              const val = r.locationValues?.[loc] !== undefined ? r.locationValues[loc] : r.values?.[idx];
-              return `<td>${val || 0}</td>`;
-            }).join("")}
-          </tr>
-        `;
-      }
-    });
-
-    html += `
-      <tr>
-        <td><b>TOTAL</b></td>
-        ${totals.map((t) => `<td>${t}</td>`).join("")}
-      </tr>
-    </table>`;
-
-    const blob = new Blob(["\ufeff", html], {
-      type: "application/vnd.ms-excel",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "Daily_Report.xls";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
+  const exportToExcel = () => downloadSpreadsheet("Daily_Report", reportTable("excel"), title);
 
   return (
-    <>
-      <Header fixed>
-        <Search className="me-auto" />
-        <ThemeSwitch />
-        <ProfileDropdown />
-      </Header>
-
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
-        {/* Page heading */}
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Patient Daily Report</h2>
-            <p className="text-muted-foreground">
-              Department-wise daily footfall cross-tabulation across all dispensary locations.
-            </p>
-          </div>
-        </div>
-
+    <ReportLayout>
       <style>{`
         @media print {
           @page {
             size: landscape;
             margin: 8mm;
           }
-          .daily-top-section,
           .daily-action-col,
           .print-hide {
             display: none !important;
@@ -447,72 +394,31 @@ export function LiveDailyReport() {
         }
       `}</style>
 
-      {/* Top Control Bar */}
-      <div className="daily-top-section mb-5 flex flex-wrap items-end justify-between gap-3 bg-muted/50 p-3 sm:p-4 rounded-lg border border-border">
-          <div className="flex flex-wrap items-end gap-3 flex-1 min-w-[280px]">
-            {/* Samagam Name */}
-            <div className="flex flex-col gap-1 flex-1 min-w-[240px]">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Building2 className="size-3.5 text-primary" />
-                Samagam Name
-              </label>
-              <input
-                type="text"
-                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                value={samagamName}
-                onChange={(e) => setSamagamName(e.target.value)}
-                placeholder="Enter Samagam Name"
-              />
-            </div>
-
-            {/* Report Date */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[170px]">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Calendar className="size-3.5 text-primary" />
-                Report Date
-              </label>
-              <input
-                type="date"
-                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-                value={reportDate}
-                onChange={(e) => setReportDate(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs"
-              onClick={preparePrint}
-            >
-              <Printer className="size-3.5" />
-              Print Report
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={exportToExcel}
-            >
-              <FileSpreadsheet className="size-3.5" />
-              Export to Excel
-            </Button>
-          </div>
+      <ReportToolbar
+        reportName="Daily"
+        title={title}
+        notice={notice}
+        description="Department-wise daily footfall across dispensary locations."
+        ready={reportReady}
+        onPrint={preparePrint}
+        onExport={exportToExcel}
+      >
+        <div className="flex flex-col gap-1 sm:w-[170px]">
+          <label htmlFor="daily-report-date" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Calendar className="size-3.5 text-primary" />
+            Report Date
+          </label>
+          <input
+            id="daily-report-date"
+            type="date"
+            className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+            value={reportDate}
+            onChange={(e) => setReportDate(e.target.value)}
+          />
         </div>
+      </ReportToolbar>
 
-        {/* Dynamic Titles */}
-        <div className="mb-5 text-center">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            {samagamName}
-          </h2>
-          <h3 className="mt-1 text-sm sm:text-base font-semibold tracking-wide text-primary">
-            {dateTitle}
-          </h3>
-        </div>
+        {displayDate && <p className="text-center font-semibold">Date: {displayDate}</p>}
 
         {/* Full-Width Responsive Table */}
         <div className="w-full overflow-x-auto rounded-lg border border-border shadow-sm">
@@ -555,10 +461,8 @@ export function LiveDailyReport() {
                     </td>
 
                     {locationColumns.map((loc, valIdx) => {
-                      const curVal = row.locationValues?.[loc] !== undefined
-                        ? row.locationValues[loc]
-                        : row.values?.[valIdx];
-                      const displayVal = curVal === 0 || curVal === undefined ? "" : curVal;
+                      const curVal = row.locationValues?.[loc] ?? 0;
+                      const displayVal = curVal === 0 ? "" : curVal;
 
                       return (
                         <td key={valIdx} className="border border-slate-300 p-1">
@@ -570,7 +474,7 @@ export function LiveDailyReport() {
                             value={displayVal}
                             placeholder={isDeptSelected ? "0" : "—"}
                             onChange={(e) =>
-                              handleValueChange(row.id, valIdx, loc, e.target.value)
+                              handleValueChange(row.id, loc, e.target.value)
                             }
                           />
                         </td>
@@ -644,7 +548,6 @@ export function LiveDailyReport() {
             </tfoot>
           </table>
         </div>
-      </Main>
-    </>
+    </ReportLayout>
   );
 }

@@ -1,7 +1,7 @@
 import React from "react";
-import { UseFormReturn } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import { TextField } from "@shared/components/FormInputs/TextField";
-import { FormData, Role } from "../hooks/useLoginForm";
+import type { FormData, Role } from "../hooks/useLoginForm";
 import { RoleButton } from "./RoleButton";
 import {
   SNM_ADMIN_USERTYPE,

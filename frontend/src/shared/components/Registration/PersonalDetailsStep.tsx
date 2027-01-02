@@ -1,11 +1,10 @@
-import React from "react";
+import { useState, type FC } from "react";
 import { Button } from "@shared/components/ui/button";
 import { TextField } from "@shared/components/FormInputs/TextField";
-import { DUMMY } from "@shared/config/common";
-import { UseFormReturn } from "react-hook-form";
-import { FormValues, CityItem } from "@shared/types/CommonType";
+import { DUMMY, STEP_FIELDS } from "@shared/config/common";
+import type { UseFormReturn } from "react-hook-form";
+import type { FormValues, CityItem } from "@shared/types/CommonType";
 import {
-  DatePickerField,
   FieldErrorText,
   FileUploadField,
   NumberField,
@@ -14,11 +13,9 @@ import {
 } from "@shared/components/FormInputs";
 import { SearchableSelect } from "@shared/components/FormInputs/SearchableSelect";
 import { isValidBirthdate } from "@shared/lib/utils";
-import { useCheckRegistrationAvailabilityMutation } from "@features/register/services";
-import { normalizeApiError } from "@shared/api/errors";
-import { requiredFields } from "@shared/config/common";
-import { createFileValidation, validationRules } from "@shared/lib/formValidation";
+import { createFileValidation, validationRules, sanitizeWhitespace, fullNamePattern } from "@shared/lib/formValidation";
 import { toast } from "@shared/lib/toast";
+import { ApiErrorDialog } from "@shared/components/ApiErrorDialog";
 
 interface PersonalDetailsStepProps {
   form: UseFormReturn<FormValues>;
@@ -28,10 +25,14 @@ interface PersonalDetailsStepProps {
   nextStep: (skipValidation?: boolean) => Promise<boolean>;
   reset: () => void;
   existingProfilePic?: string;
-  checkDuplicates?: boolean;
+  checkAvailability?: (identity: Pick<FormValues, "email" | "mobileNo">) => Promise<{
+    emailExists: boolean;
+    mobileExists: boolean;
+    available: boolean;
+  } | undefined>;
 }
 
-export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
+export const PersonalDetailsStep: FC<PersonalDetailsStepProps> = ({
   form,
   dropdownOption,
   cities,
@@ -39,9 +40,10 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
   nextStep,
   reset,
   existingProfilePic,
-  checkDuplicates = true,
+  checkAvailability,
 }) => {
-  const [checkAvailability, { isLoading: checkingAvailability }] = useCheckRegistrationAvailabilityMutation();
+  const [checking, setChecking] = useState(false);
+  const [duplicateMessage, setDuplicateMessage] = useState("");
   const {
     control,
     register,
@@ -50,70 +52,51 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
   } = form;
 
 
+  const selectedStateId = watch("stateId");
   const states = Array.isArray(dropdownOption?.data?.states)
     ? dropdownOption.data.states
     : [];
 
   const handleNext = async () => {
     form.clearErrors("root");
-    const valid = await form.trigger(requiredFields[1]);
-    if (!valid) {
-      toast.error("Please fill all required fields correctly before proceeding.");
-      return;
-    }
-
-    if (!checkDuplicates) {
-      await nextStep(true);
-      return;
-    }
-
     try {
-      const emailVal = String(form.getValues("email") || "").trim();
-      const mobileVal = String(form.getValues("mobileNo") || "").trim();
-
-      const result = await checkAvailability({
-        email: emailVal,
-        mobileNo: mobileVal,
-      }).unwrap();
-
-      const availability = result.data;
-      let hasDuplicate = false;
-      const duplicateMessages: string[] = [];
-
-      if (availability?.emailExists) {
-        form.setError("email", { type: "server", message: "This email is already registered" });
-        duplicateMessages.push("This email is already registered");
-        hasDuplicate = true;
-      } else {
-        form.clearErrors("email");
-      }
-
-      if (availability?.mobileExists) {
-        form.setError("mobileNo", { type: "server", message: "This phone number is already registered" });
-        duplicateMessages.push("This phone number is already registered");
-        hasDuplicate = true;
-      } else {
-        form.clearErrors("mobileNo");
-      }
-
-      if (hasDuplicate || !availability?.available) {
-        toast.error(duplicateMessages.join(". ") || "Email or mobile number is already registered");
+      const valid = await form.trigger(STEP_FIELDS[1], { shouldFocus: true });
+      if (!valid) {
+        toast.error("Please fill all required fields correctly before proceeding.");
         return;
       }
+      if (checkAvailability) {
+        setChecking(true);
+        const [email, mobileNo] = form.getValues(["email", "mobileNo"]);
+        const result = await checkAvailability({ email, mobileNo });
+        // The page-level reset is also available while the request is pending.
+        if (email !== form.getValues("email") || mobileNo !== form.getValues("mobileNo")) return;
 
-      form.clearErrors(["email", "mobileNo"]);
-      form.clearErrors("root");
-      await nextStep(true);
-    } catch (error) {
-      const errorMsg = normalizeApiError(error).message;
-      form.setError("root", { type: "server", message: errorMsg });
-      toast.error(errorMsg || "Failed to validate email and mobile number");
+        if (result?.emailExists) form.setError("email", { type: "duplicate", message: "This email is already registered." });
+        if (result?.mobileExists) form.setError("mobileNo", { type: "duplicate", message: "This contact number is already registered." });
+        if (result?.emailExists || result?.mobileExists) {
+          const fields = [result.emailExists && "email address", result.mobileExists && "contact number"]
+            .filter(Boolean).join(" and ");
+          setDuplicateMessage(`Please change the ${fields} to continue.`);
+          return;
+        }
+        if (result?.available !== true || result.emailExists !== false || result.mobileExists !== false) {
+          form.setError("root", { message: "Could not verify the email and contact number. Please try again." });
+          return;
+        }
+      }
+    } catch {
+      form.setError("root", { message: "Could not verify the email and contact number. Please try again." });
+      return;
+    } finally {
+      setChecking(false);
     }
+    await nextStep(true);
   };
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+    <>
+      <fieldset disabled={checking} className="grid min-w-0 grid-cols-1 gap-5 @xl/form:grid-cols-2 @4xl/form:grid-cols-3 @4xl/form:gap-6">
         {/* Title */}
         <SelectField
           label="Title"
@@ -130,15 +113,15 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
         <TextField
           label="Full Name"
           required
-          register={register(
-            "fullName",
-            validationRules.trimmedAlphabetic(
-              "Full name",
-              "fullName",
-              form.setValue,
-              { required: true, maxLength: 50 }
-            )
-          )}
+          register={register("fullName", {
+            ...validationRules.trimmedAlphabetic("Full name", "fullName", form.setValue, {
+              required: true, maxLength: 50,
+            }),
+            validate: (value) => {
+              const name = sanitizeWhitespace(value);
+              return (fullNamePattern.test(name) && name.length >= 2) || "Enter a full name with at least 2 letters";
+            },
+          })}
           placeholder="Enter full name"
           error={errors.fullName}
         />
@@ -199,7 +182,7 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
 
         {/* Birthdate & Age */}
         <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(4rem,1fr)] gap-2">
             <TextField
               label="Birthdate"
               type="date"
@@ -231,7 +214,7 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
           </div>
           <FieldErrorText
             message={errors.dateOfBirth?.message || errors.age?.message}
-            className="whitespace-nowrap"
+            className="break-words"
           />
         </div>
 
@@ -240,10 +223,14 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
           control={control}
           name="stateId"
           label="State"
+          rules={validationRules.requiredId("State")}
           options={states}
           labelKey="state_name"
           valueKey="id"
           required
+          onChange={(nextState) => {
+            if (String(nextState) !== String(selectedStateId)) form.setValue("cityId", "", { shouldDirty: true });
+          }}
           placeholder="Select state"
         />
 
@@ -252,10 +239,12 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
           control={control}
           name="cityId"
           label="City"
+          rules={validationRules.requiredId("City")}
           options={cities}
           labelKey="city_name"
           valueKey="id"
           required
+          disabled={!selectedStateId || citiesLoading}
           placeholder="Select city"
         />
 
@@ -276,24 +265,25 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
         />
 
         {/* Address */}
-        <div className="col-span-1 sm:col-span-2 md:col-span-3">
+        <div className="col-span-full">
           <TextareaField
             label="Address"
             placeholder="Enter address"
             required
-            register={register(
-              "address",
-              validationRules.trimmedRequired(
-                "Address",
-                "address",
-                form.setValue,
-                { minLength: 5, maxLength: 500 }
-              )
-            )}
+            register={register("address", {
+              ...validationRules.trimmedRequired("Address", "address", form.setValue, {
+                minLength: 5, maxLength: 500,
+              }),
+              validate: (value) => {
+                const address = sanitizeWhitespace(value);
+                if (address.length < 5) return "Address must be at least 5 characters";
+                return /[A-Za-z]/.test(address) || "Address must include at least one letter";
+              },
+            })}
             error={errors.address}
           />
         </div>
-      </div>
+      </fieldset>
 
       {/* Buttons */}
       <div className="mt-8 flex flex-col sm:flex-row justify-end gap-4">
@@ -302,12 +292,22 @@ export const PersonalDetailsStep: React.FC<PersonalDetailsStepProps> = ({
           type="button"
           className="bg-red-600 rounded-2xl font-bold text-white"
           onClick={reset}
+          disabled={checking}
         >
           Reset
         </Button>
-        <Button type="button" size="lg" onClick={handleNext} disabled={checkingAvailability} className="bg-primary rounded-2xl font-bold text-white">{checkingAvailability ? "Checking..." : "Next"}</Button>
+        <Button type="button" size="lg" onClick={handleNext} disabled={checking} className="bg-primary rounded-2xl font-bold text-white">
+          {checking && checkAvailability ? "Checking..." : "Next"}
+        </Button>
       </div>
       {errors.root?.message && <p role="alert" className="mt-3 text-sm text-red-600 text-right">{errors.root.message}</p>}
-    </div>
+      <ApiErrorDialog
+        title="Registration details already in use"
+        message={duplicateMessage}
+        actionLabel="Edit details"
+        onClose={() => setDuplicateMessage("")}
+        restoreFocus={() => form.setFocus(form.getFieldState("mobileNo").error?.type === "duplicate" ? "mobileNo" : "email")}
+      />
+    </>
   );
 };

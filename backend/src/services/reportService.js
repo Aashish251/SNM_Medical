@@ -2,9 +2,7 @@ const { promisePool } = require('../config/database');
 const { readData } = require('./localDataStore');
 const logger = require('../utils/logger');
 
-const DEFAULT_REPORT_TITLE = '60 Maharashtra Nirankari Sant Samagam';
-const DEFAULT_MASTER_REPORT_TITLE = '58th Maharashtra Samagam Dispensary Master Report';
-const DEFAULT_DAILY_REPORT_TITLE = '60TH MAHARASHTRA NIRANKARI SANT SAMAGAM';
+const { getPublishedSamagamTitle } = require('./websiteContent');
 const MAX_REPORT_DATES = 5;
 
 const isValidDate = (value) => {
@@ -46,6 +44,14 @@ const readDepartmentName = (department = {}, fallback) =>
   department.title ??
   fallback;
 
+async function readReportData() {
+  try {
+    return await readData();
+  } catch {
+    throw new Error('Report records are unavailable');
+  }
+}
+
 const buildDepartmentMap = async (connection) => {
   try {
     const [departmentResults] = await connection.execute('CALL sp_get_department_by_id(?)', [0]);
@@ -62,7 +68,7 @@ const buildDepartmentMap = async (connection) => {
     return byId;
   } catch (error) {
     logger.warn('Failed to call sp_get_department_by_id', { error: error.message });
-    return new Map();
+    throw new Error('Department data is unavailable');
   }
 };
 
@@ -83,7 +89,7 @@ const buildLocationMap = async (connection) => {
     return byId;
   } catch (error) {
     logger.warn('Failed to call sp_get_sewalocation_by_id', { error: error.message });
-    return new Map();
+    throw new Error('Location data is unavailable');
   }
 };
 
@@ -97,7 +103,7 @@ const fetchAvailableDates = async (connection) => {
        ORDER BY dt DESC`
     );
 
-    const localData = await readData().catch(() => ({}));
+    const localData = await readReportData();
     const localRecords = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
     
     const countMap = new Map();
@@ -123,7 +129,7 @@ const fetchAvailableDates = async (connection) => {
       .sort((a, b) => b.date.localeCompare(a.date));
   } catch (error) {
     logger.error('fetchAvailableDates error', { error: error.message });
-    return [];
+    throw new Error('Report dates are unavailable');
   }
 };
 
@@ -193,20 +199,16 @@ exports.getReportMetadata = async () => {
 exports.getRegistrationReport = async (query = {}) => {
   let connection;
   try {
+    const title = await getPublishedSamagamTitle();
     connection = await promisePool.getConnection();
     const dates = await normalizeDateList(query, connection, { maxDates: 5 });
-    const title = typeof query.title === 'string' && query.title.trim()
-      ? query.title.trim()
-      : DEFAULT_REPORT_TITLE;
     const includeEmpty = query.includeEmpty === 'true' || query.includeEmpty === true;
     const includeRecords = query.includeRecords === 'true' || query.includeRecords === true;
 
-    const [departmentMap, locationMap] = await Promise.all([
-      buildDepartmentMap(connection),
-      buildLocationMap(connection),
-    ]);
+    const locationMap = await buildLocationMap(connection);
 
-    const placeholders = dates.map(() => '?').join(', ');
+    const ranges = dates.map(() => '(created_datetime >= ? AND created_datetime < DATE_ADD(?, INTERVAL 1 DAY))').join(' OR ');
+    const bounds = dates.flatMap((date) => [date, date]);
 
     const [dbRows] = await connection.execute(
       `SELECT
@@ -216,10 +218,10 @@ exports.getRegistrationReport = async (query = {}) => {
        FROM registration_tbl
        WHERE is_deleted = 0
          AND created_datetime IS NOT NULL
-         AND DATE(created_datetime) IN (${placeholders})
+         AND (${ranges})
        GROUP BY COALESCE(sewa_location_id, 0), DATE_FORMAT(created_datetime, '%Y-%m-%d')
        ORDER BY sewa_location_id`,
-      dates
+      bounds
     );
 
     const reportRows = new Map();
@@ -255,36 +257,35 @@ exports.getRegistrationReport = async (query = {}) => {
     });
 
     // Also blend any local patientRegistrations
-    try {
-      const localData = await readData().catch(() => ({}));
-      const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
-      patientRegistrations.forEach((record) => {
-        const rDate = record.date ? String(record.date).slice(0, 10) : null;
-        if (rDate && dates.includes(rDate)) {
-          const locationName = record.location || record.dispensary || 'Unassigned';
-          let foundRow = null;
-          for (const row of reportRows.values()) {
-            if (row.location.toLowerCase() === locationName.toLowerCase()) {
-              foundRow = row;
-              break;
-            }
+    const localData = await readReportData();
+    const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
+    patientRegistrations.forEach((record) => {
+      const rDate = record.date ? String(record.date).slice(0, 10) : null;
+      if (rDate && dates.includes(rDate)) {
+        const locationName = record.location || record.dispensary || 'Unassigned';
+        let foundRow = null;
+        for (const row of reportRows.values()) {
+          if (row.location.toLowerCase() === locationName.toLowerCase()) {
+            foundRow = row;
+            break;
           }
-          if (!foundRow) {
-            const fakeId = 9000 + reportRows.size;
-            foundRow = {
-              locationId: fakeId,
-              location: locationName,
-              values: Object.fromEntries(dates.map((date) => [date, 0])),
-              total: 0,
-            };
-            reportRows.set(fakeId, foundRow);
-          }
-          foundRow.values[rDate] = (foundRow.values[rDate] || 0) + 1;
-          foundRow.total += 1;
-          totalsByDate[rDate] = (totalsByDate[rDate] || 0) + 1;
         }
-      });
-    } catch (_) {}
+        if (!foundRow) {
+          const fakeId = 9000 + reportRows.size;
+          foundRow = {
+            locationId: fakeId,
+            location: locationName,
+            values: Object.fromEntries(dates.map((date) => [date, 0])),
+            total: 0,
+          };
+          reportRows.set(fakeId, foundRow);
+        }
+        foundRow.values[rDate] = (foundRow.values[rDate] || 0) + 1;
+        foundRow.total += 1;
+        totalsByDate[rDate] = (totalsByDate[rDate] || 0) + 1;
+      }
+    });
+
 
     const filteredRows = Array.from(reportRows.values())
       .filter((row) => row.total > 0 || includeEmpty)
@@ -292,9 +293,12 @@ exports.getRegistrationReport = async (query = {}) => {
 
     const grandTotal = Object.values(totalsByDate).reduce((sum, count) => sum + count, 0);
 
+    const recordsTotal = dbRows.reduce((sum, row) => sum + Number(row.total), 0);
+
     // Optional detail records for drill-down view
     let records = [];
     if (includeRecords && dates.length > 0) {
+      const departmentMap = await buildDepartmentMap(connection);
       const [recordRows] = await connection.execute(
         `SELECT
            reg_id,
@@ -307,10 +311,10 @@ exports.getRegistrationReport = async (query = {}) => {
          FROM registration_tbl
          WHERE is_deleted = 0
            AND created_datetime IS NOT NULL
-           AND DATE(created_datetime) IN (${placeholders})
+           AND (${ranges})
          ORDER BY reg_id DESC
          LIMIT 100`,
-        dates
+        bounds
       );
 
       records = (recordRows || []).map((r) => ({
@@ -337,6 +341,7 @@ exports.getRegistrationReport = async (query = {}) => {
         grandTotal,
       },
       records,
+      ...(includeRecords ? { recordsTotal, recordsTruncated: recordsTotal > records.length } : {}),
       generatedAt: new Date().toISOString(),
     };
   } catch (error) {
@@ -350,11 +355,9 @@ exports.getRegistrationReport = async (query = {}) => {
 exports.getDailyReport = async (query = {}) => {
   let connection;
   try {
+    const title = await getPublishedSamagamTitle();
     connection = await promisePool.getConnection();
     const [reportDate] = await normalizeDateList(query, connection, { maxDates: 1 });
-    const title = typeof query.title === 'string' && query.title.trim()
-      ? query.title.trim()
-      : DEFAULT_DAILY_REPORT_TITLE;
     const includeEmpty = query.includeEmpty === 'true' || query.includeEmpty === true;
 
     const [departmentMap, locationMap] = await Promise.all([
@@ -371,9 +374,9 @@ exports.getDailyReport = async (query = {}) => {
        FROM registration_tbl
        WHERE is_deleted = 0
          AND created_datetime IS NOT NULL
-         AND DATE(created_datetime) = ?
+         AND created_datetime >= ? AND created_datetime < DATE_ADD(?, INTERVAL 1 DAY)
        GROUP BY department_id, sewa_location_id`,
-      [reportDate]
+      [reportDate, reportDate]
     );
 
     // Identify active locations or all locations
@@ -428,22 +431,21 @@ exports.getDailyReport = async (query = {}) => {
     });
 
     // Also blend localDataStore patientRegistrations
-    try {
-      const localData = await readData().catch(() => ({}));
-      const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
-      patientRegistrations.forEach((record) => {
-        const rDate = record.date ? String(record.date).slice(0, 10) : null;
-        if (rDate === reportDate) {
-          const depName = record.disease || record.department || 'General OPD';
-          const locName = record.location || record.dispensary || 'Dispensary 1';
-          addDepLocCount(depName, locName, 1);
-          if (!seenLocNames.has(locName)) {
-            seenLocNames.add(locName);
-            locations.push({ key: locName, label: locName });
-          }
+    const localData = await readReportData();
+    const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
+    patientRegistrations.forEach((record) => {
+      const rDate = record.date ? String(record.date).slice(0, 10) : null;
+      if (rDate === reportDate) {
+        const depName = record.disease || record.department || 'General OPD';
+        const locName = record.location || record.dispensary || 'Dispensary 1';
+        addDepLocCount(depName, locName, 1);
+        if (!seenLocNames.has(locName)) {
+          seenLocNames.add(locName);
+          locations.push({ key: locName, label: locName });
         }
-      });
-    } catch (_) {}
+      }
+    });
+
 
     // Include departments from master if includeEmpty
     if (includeEmpty) {
@@ -485,7 +487,7 @@ exports.getDailyReport = async (query = {}) => {
       title,
       date: reportDate,
       dateLabel: formatDisplayDate(reportDate),
-      reportTitle: `DAILY REPORT CHART - ${formatDisplayDate(reportDate)}`,
+      reportTitle: title,
       columns: locations,
       rows,
       totals: {
@@ -505,11 +507,9 @@ exports.getDailyReport = async (query = {}) => {
 exports.getMasterReport = async (query = {}) => {
   let connection;
   try {
+    const title = await getPublishedSamagamTitle();
     connection = await promisePool.getConnection();
     const dates = await normalizeDateList(query, connection, { maxDates: 5 });
-    const title = typeof query.title === 'string' && query.title.trim()
-      ? query.title.trim()
-      : DEFAULT_MASTER_REPORT_TITLE;
     const includeEmpty = query.includeEmpty === 'true' || query.includeEmpty === true;
 
     const [departmentMap, locationMap] = await Promise.all([
@@ -517,7 +517,8 @@ exports.getMasterReport = async (query = {}) => {
       buildLocationMap(connection),
     ]);
 
-    const placeholders = dates.map(() => '?').join(', ');
+    const ranges = dates.map(() => '(created_datetime >= ? AND created_datetime < DATE_ADD(?, INTERVAL 1 DAY))').join(' OR ');
+    const bounds = dates.flatMap((date) => [date, date]);
 
     const [dbRows] = await connection.execute(
       `SELECT
@@ -528,9 +529,9 @@ exports.getMasterReport = async (query = {}) => {
        FROM registration_tbl
        WHERE is_deleted = 0
          AND created_datetime IS NOT NULL
-         AND DATE(created_datetime) IN (${placeholders})
+         AND (${ranges})
        GROUP BY reg_date, department_id, sewa_location_id`,
-      dates
+      bounds
     );
 
     // Map: date -> location -> { opd: 0, ipd: 0, total: 0 }
@@ -566,25 +567,24 @@ exports.getMasterReport = async (query = {}) => {
     });
 
     // Also blend localDataStore patientRegistrations
-    try {
-      const localData = await readData().catch(() => ({}));
-      const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
-      patientRegistrations.forEach((record) => {
-        const rDate = record.date ? String(record.date).slice(0, 10) : null;
-        if (rDate && dates.includes(rDate)) {
-          const locName = record.location || record.dispensary || 'Dispensary 1';
-          allLocationsSet.add(locName);
-          const metrics = getMetrics(rDate, locName);
-          const isIpd = /ipd|indoor/i.test(record.type || record.visitType || '');
-          if (isIpd) {
-            metrics.ipd += 1;
-          } else {
-            metrics.opd += 1;
-          }
-          metrics.total += 1;
+    const localData = await readReportData();
+    const patientRegistrations = Array.isArray(localData.patientRegistrations) ? localData.patientRegistrations : [];
+    patientRegistrations.forEach((record) => {
+      const rDate = record.date ? String(record.date).slice(0, 10) : null;
+      if (rDate && dates.includes(rDate)) {
+        const locName = record.location || record.dispensary || 'Dispensary 1';
+        allLocationsSet.add(locName);
+        const metrics = getMetrics(rDate, locName);
+        const isIpd = /ipd|indoor/i.test(record.type || record.visitType || '');
+        if (isIpd) {
+          metrics.ipd += 1;
+        } else {
+          metrics.opd += 1;
         }
-      });
-    } catch (_) {}
+        metrics.total += 1;
+      }
+    });
+
 
     const locations = Array.from(allLocationsSet);
 

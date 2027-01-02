@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { ProfileQuote } from "./ProfileQuote";
+import { usePublishedProfileQuotesQuery } from "@entities/website-content/api";
+import { defaultProfileQuotes } from "@entities/website-content/model";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "@app/store/hooks";
 import { Header } from "@admin/components/layout/header";
@@ -128,16 +131,13 @@ function assetUrl(path?: string | null): string | undefined {
 /*  Inline sub-components                                             */
 /* ------------------------------------------------------------------ */
 
-/** Two-column info row with fixed label width & truncated/wrapped value */
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 py-1.5 min-w-0">
-      <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0">
-        {label}
-      </span>
-      <span className="font-semibold text-[13px] text-slate-800 truncate min-w-0 flex-1">
+    <div className="grid min-w-0 grid-cols-[35%_minmax(0,1fr)] content-start items-baseline gap-x-3 gap-y-1 @md/details:grid-cols-1">
+      <span className="text-[13px] font-medium leading-5 text-slate-500">{label}</span>
+      <div className="min-w-0 text-sm font-semibold leading-5 text-slate-800 [overflow-wrap:anywhere]">
         {value}
-      </span>
+      </div>
     </div>
   );
 }
@@ -156,16 +156,16 @@ function StatCard({
   iconColor: string;
 }) {
   return (
-    <div className="flex flex-col items-center text-center rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm min-w-0">
+    <div className="grid min-w-0 grid-rows-[auto_1fr_auto] place-items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white px-2 py-3 text-center shadow-sm">
       <div
-        className={`flex items-center justify-center size-9 rounded-xl shrink-0 mb-1.5 ${bgColor} ${iconColor}`}
+        className={`flex items-center justify-center size-9 rounded-xl shrink-0 ${bgColor} ${iconColor}`}
       >
         <Icon className="size-4.5" />
       </div>
-      <span className="text-sm font-bold text-slate-900 leading-tight w-full truncate">
+      <span className="min-w-0 text-sm font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]">
         {value}
       </span>
-      <span className="text-[11px] text-slate-500 font-medium leading-tight mt-0.5 w-full truncate">
+      <span className="text-xs font-medium leading-tight text-slate-500">
         {label}
       </span>
     </div>
@@ -200,7 +200,7 @@ function QuickActionItem({
           <p className="text-[13px] font-bold text-[#0066FF] leading-snug">
             {title}
           </p>
-          <p className="text-[11px] text-slate-500 leading-snug">{description}</p>
+          <p className="text-xs text-slate-500 leading-snug">{description}</p>
         </div>
       </button>
     );
@@ -219,18 +219,20 @@ function QuickActionItem({
         <p className="text-[13px] font-semibold text-slate-800 leading-snug">
           {title}
         </p>
-        <p className="text-[11px] text-slate-500 leading-snug">{description}</p>
+        <p className="text-xs text-slate-500 leading-snug">{description}</p>
       </div>
     </button>
   );
 }
 
+const profileGrid = "grid grid-cols-1 items-start gap-4 @2xl/profile:grid-cols-[236px_minmax(0,1fr)] @5xl/profile:grid-cols-[248px_minmax(0,1fr)_224px] @6xl/profile:grid-cols-[276px_minmax(0,1fr)_252px]";
+
 function ProfileSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr_260px]">
+    <div className={profileGrid}>
       <Skeleton className="h-[480px] w-full rounded-2xl" />
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="@container/details min-w-0 space-y-4">
+        <div className="grid grid-cols-2 gap-3 @lg/details:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-[90px] rounded-2xl" />
           ))}
@@ -273,22 +275,25 @@ function ProfileTabs({
   onChange: (v: ProfileTab) => void;
 }) {
   return (
-    <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto w-full scrollbar-none">
-      {TABS.map(({ value, label, icon: Icon }) => {
+    <div className="grid w-full min-w-0 grid-cols-6 gap-1 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 @2xl/profile:grid-cols-5">
+      {TABS.map(({ value, label, icon: Icon }, index) => {
         const isActive = active === value;
         return (
           <button
             key={value}
+            type="button"
+            aria-pressed={isActive}
             onClick={() => onChange(value)}
             className={`
-              flex items-center justify-center gap-2 rounded-xl py-2.5 px-4 sm:px-6 text-sm font-semibold whitespace-nowrap transition-all flex-1 min-w-[120px]
+              flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-xs font-semibold transition-colors @lg/profile:text-sm @2xl/profile:col-span-1
+              ${index < 2 ? "col-span-3" : "col-span-2"}
               ${isActive
                 ? "bg-[#0066FF] text-white shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A] hover:bg-slate-200/50 font-medium"
               }
             `}
           >
-            <Icon className="size-4 shrink-0" />
+            <Icon className="hidden size-4 shrink-0 @lg/profile:block" />
             {label}
           </button>
         );
@@ -321,6 +326,8 @@ export function Profile() {
 
   const { data: dropdownData } = useGetRegistrationDropdownDataQuery();
   const dropdowns = dropdownData?.data;
+  const quoteQuery = usePublishedProfileQuotesQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 60_000 });
+  const quotes = quoteQuery.data ? (quoteQuery.data.profileQuotes ?? defaultProfileQuotes) : undefined;
 
   const profile = profileResponse?.data;
 
@@ -397,6 +404,10 @@ export function Profile() {
   // Resolved Display Values
   const displayName = profile?.fullName ?? (isViewingOtherUser ? "—" : userDetails?.name ?? "Purab Kanaujiya");
   const email = profile?.email ?? (isViewingOtherUser ? "—" : userDetails?.email ?? "purab.kanaujiya@gmail.com");
+  const domainStart = email.lastIndexOf("@");
+  const displayEmail = domainStart > 0
+    ? <>{email.slice(0, domainStart)}<wbr />{email.slice(domainStart)}</>
+    : email;
   const initials = (displayName !== "—" ? displayName : "U").slice(0, 2).toUpperCase();
   const profileImage = avatarPreview ?? assetUrl(profile?.profileImage ?? (isViewingOtherUser ? undefined : userDetails?.profilePic));
   const certificatePath =
@@ -601,7 +612,7 @@ export function Profile() {
   // Navigation
   const handleEditProfile = () => {
     if (!userId) return;
-    navigate(ROUTE_ADMIN_PROFILE_EDIT, { state: { userId, profile } });
+    navigate(`${ROUTE_ADMIN_PROFILE_EDIT}?userId=${encodeURIComponent(userId)}`);
   };
 
   /* ---------------------------------------------------------------- */
@@ -609,13 +620,13 @@ export function Profile() {
   /* ---------------------------------------------------------------- */
 
   const profileSidebar = (
-    <Card className="rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden py-0 bg-white">
+    <Card className="min-w-0 gap-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white py-0 shadow-sm">
       {/* Cover image header */}
-      <div className="relative h-[110px] w-full overflow-hidden bg-slate-100">
+      <div className="relative h-28 w-full overflow-hidden bg-slate-100">
         <img
           src="/img/profile_cover.png"
           alt="Cover"
-          className="w-full h-full object-cover"
+          className="h-full w-full scale-110 object-cover"
         />
         {/* Online badge top-right */}
         <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-xs text-[#059669] text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shadow-sm border border-slate-100">
@@ -625,7 +636,7 @@ export function Profile() {
       </div>
 
       {/* Avatar overlapping cover image */}
-      <div className="-mt-14 flex flex-col items-center px-5 pb-3">
+      <div className="relative -mt-14 flex min-w-0 flex-col items-center px-4 pb-4 text-center [overflow-wrap:anywhere]">
         <div className="relative">
           <Avatar className="size-28 rounded-full border-4 border-white shadow-md overflow-hidden bg-slate-100">
             <AvatarImage
@@ -673,36 +684,32 @@ export function Profile() {
         </h3>
         <p className="text-[13px] text-slate-500 font-medium mt-0.5">{resolvedDepartment}</p>
 
-        <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-[#E0F2FE] text-[#0284C7] mt-2.5">
+        <span className="inline-flex max-w-full items-center justify-center px-3.5 py-1 rounded-full text-xs font-semibold bg-[#E0F2FE] text-[#0284C7] mt-2.5">
           {resolvedQualification}
         </span>
-
-        {/* Quote */}
-        <p className="mt-3.5 text-[12px] italic text-slate-500 text-center leading-relaxed px-2 font-serif">
-          &ldquo;Seva is the true purpose of life.&rdquo;
-        </p>
+        <ProfileQuote quote={quotes?.second} placement="card" />
       </div>
 
       {/* Contact details */}
-      <CardContent className="space-y-3 px-5 pb-5 pt-1">
+      <CardContent className="min-w-0 space-y-3 px-4 pb-5 [overflow-wrap:anywhere]">
         <Separator className="mb-3.5 bg-slate-100" />
-        <div className="flex items-center gap-3 text-slate-700">
+        <div className="flex min-w-0 items-start gap-2.5 text-sm leading-5 text-slate-700 [&_svg]:mt-0.5">
           <Mail className="size-4 text-slate-400 shrink-0" />
-          <span className="text-[13px] font-medium truncate">{email}</span>
+          <span className="min-w-0 text-[13px] font-medium">{displayEmail}</span>
         </div>
-        <div className="flex items-center gap-3 text-slate-700">
+        <div className="flex min-w-0 items-start gap-2.5 text-sm leading-5 text-slate-700 [&_svg]:mt-0.5">
           <Phone className="size-4 text-slate-400 shrink-0" />
           <span className="text-[13px] font-medium">
             {mobileVal}
           </span>
         </div>
-        <div className="flex items-center gap-3 text-slate-700">
+        <div className="flex min-w-0 items-start gap-2.5 text-sm leading-5 text-slate-700 [&_svg]:mt-0.5">
           <MapPin className="size-4 text-slate-400 shrink-0" />
-          <span className="text-[13px] font-medium truncate">
+          <span className="min-w-0 text-[13px] font-medium">
             {addressVal}
           </span>
         </div>
-        <div className="flex items-center gap-3 text-slate-700">
+        <div className="flex min-w-0 items-start gap-2.5 text-sm leading-5 text-slate-700 [&_svg]:mt-0.5">
           <Calendar className="size-4 text-slate-400 shrink-0" />
           <span className="text-[13px] font-medium">Joined Dec 22, 2025</span>
         </div>
@@ -715,7 +722,7 @@ export function Profile() {
   /* ---------------------------------------------------------------- */
 
   const statsBar = (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 gap-3 @lg/details:grid-cols-4">
       <StatCard
         icon={Calendar}
         value={ageVal}
@@ -754,37 +761,26 @@ export function Profile() {
   const sectionHeader = (icon: React.ElementType, title: string) => {
     const Icon = icon;
     return (
-      <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
+      <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
         <Icon className="size-4 text-[#0066FF]" />
-        <h4 className="text-sm font-bold text-slate-900">{title}</h4>
+        <h4 className="text-[15px] font-bold text-slate-900">{title}</h4>
       </div>
     );
   };
 
   const personalInfo = (
-    <Card className="rounded-2xl border border-slate-200/90 p-5 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm @md/details:p-5">
       <CardContent className="p-0">
         {sectionHeader(User, "Personal Information")}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
+        <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-3 @md/details:grid-cols-2 @md/details:gap-y-4">
           <InfoRow label="Title" value={titleVal} />
           <InfoRow label="Full Name" value={displayName} />
-          <InfoRow label="Email" value={email} />
-          <InfoRow
-            label="Mobile"
-            value={
-              mobileVal
-            }
-          />
-          <InfoRow
-            label="Date of Birth"
-            value={
-              dobVal
-            }
-          />
-          <InfoRow
-            label="Age"
-            value={ageVal}
-          />
+          <div className="col-span-full min-w-0">
+            <InfoRow label="Email" value={displayEmail} />
+          </div>
+          <InfoRow label="Mobile" value={mobileVal} />
+          <InfoRow label="Date of Birth" value={dobVal} />
+          <InfoRow label="Age" value={ageVal} />
           <InfoRow label="Gender" value={genderVal} />
           <InfoRow label="State" value={stateVal} />
           <InfoRow label="City" value={cityVal} />
@@ -794,92 +790,47 @@ export function Profile() {
   );
 
   const professionalInfo = (
-    <Card className="rounded-2xl border border-slate-200/90 p-5 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm @md/details:p-5">
       <CardContent className="p-0">
         {sectionHeader(Briefcase, "Professional Information")}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
+        <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-3 @md/details:grid-cols-2 @md/details:gap-y-4">
           <InfoRow label="Role" value={role} />
           <InfoRow label="Qualification" value={resolvedQualification} />
           <InfoRow label="Department" value={resolvedDepartment} />
           <InfoRow label="Experience" value={`${experience} Years`} />
           <InfoRow label="Previous Sewa" value={lastSewa} />
+          <InfoRow label="Recommended By" value={recommendedByVal} />
+          <InfoRow label="Available Days" value={availableDaysVal} />
+          <InfoRow label="Preferred Shift Time" value={shiftTimeVal} />
           <InfoRow
-            label="Recommended By"
-            value={
-              recommendedByVal
-            }
+            label="Certificate"
+            value={certificatePath && userId ? (
+              <button
+                type="button"
+                onClick={() => void openDocumentView(userId)}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#0066FF] hover:underline"
+              >
+                <ExternalLink className="size-3.5" />
+                View Certificate
+              </button>
+            ) : "—"}
           />
-          <InfoRow
-            label="Available Days"
-            value={availableDaysVal}
-          />
-          <InfoRow
-            label="Preferred Shift Time"
-            value={shiftTimeVal}
-          />
-        </div>
-        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2">
-          <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0">
-            View Certificate
-          </span>
-          {(certificatePath || (profile as any)?.certificate_doc_path) && userId ? (
-            <button
-              type="button"
-              onClick={() => void openDocumentView(userId)}
-              className="inline-flex items-center gap-1.5 text-[13px] text-[#0066FF] font-semibold hover:underline cursor-pointer"
-            >
-              <ExternalLink className="size-3" />
-              View Certificate
-            </button>
-          ) : (
-            <span className="text-slate-800 text-[13px] font-semibold">—</span>
-          )}
         </div>
       </CardContent>
     </Card>
   );
 
   const addressInfo = (
-    <Card className="rounded-2xl border border-slate-200/90 p-5 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm @md/details:p-5">
       <CardContent className="p-0">
         {sectionHeader(MapPin, "Address Information")}
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_210px] gap-4 items-center">
-          <div className="space-y-3 min-w-0">
-            <div className="flex items-start gap-3">
-              <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0 pt-0.5">
-                Address
-              </span>
-              <span className="font-semibold text-[13px] text-slate-800 leading-snug break-words flex-1">
-                {profile?.address
-                  ? d(profile?.address)
-                  : addressVal}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0">
-                State
-              </span>
-              <span className="font-semibold text-[13px] text-slate-800 truncate flex-1">
-                {stateVal}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0">
-                City
-              </span>
-              <span className="font-semibold text-[13px] text-slate-800 truncate flex-1">
-                {cityVal}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-slate-400 text-[13px] font-medium w-[100px] sm:w-[110px] shrink-0">
-                Location
-              </span>
-              <span className="font-semibold text-[13px] text-slate-800 truncate flex-1">
-                {locationVal}
-              </span>
-            </div>
+        <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-3 @md/details:grid-cols-2 @md/details:gap-y-4">
+          <div className="min-w-0 @md/details:col-span-2">
+            <InfoRow label="Address" value={addressVal} />
           </div>
+          <InfoRow label="State" value={stateVal} />
+          <InfoRow label="City" value={cityVal} />
+          <InfoRow label="Location" value={locationVal} />
           {/* Map Image Thumbnail Card */}
           <div className="relative h-[100px] w-full rounded-xl overflow-hidden border border-slate-200 shadow-xs shrink-0">
             <img
@@ -905,15 +856,10 @@ export function Profile() {
   );
 
   const securityInfo = (
-    <Card className="rounded-2xl border border-slate-200/90 p-5 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm @md/details:p-5">
       <CardContent className="p-0">
         {sectionHeader(Shield, "Security Information")}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
-          <InfoRow label="Favorite Food" value={d(profile?.favoriteFood)} />
-          <InfoRow label="Hobbies" value={d(profile?.hobbies)} />
-          <InfoRow label="Nickname" value={d(profile?.childhoodNickname)} />
-          <InfoRow label="Mother's Name" value={d(profile?.motherMaidenName)} />
-        </div>
+        <p>Recovery answers are private. Use profile editing to replace an answer.</p>
       </CardContent>
     </Card>
   );
@@ -923,13 +869,13 @@ export function Profile() {
   /* ---------------------------------------------------------------- */
 
   const quickActions = (
-    <Card className="rounded-2xl border border-slate-200/90 p-4 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
       <CardContent className="p-0">
         <div className="flex items-center gap-2 mb-3">
           <Zap className="size-4 text-[#0066FF]" />
           <h4 className="text-sm font-bold text-slate-900">Quick Actions</h4>
         </div>
-        <div className="space-y-2">
+        <div className="grid min-w-0 gap-2 @md/profile:grid-cols-2 @2xl/profile:grid-cols-1">
           <QuickActionItem
             icon={Pencil}
             title="Edit Profile"
@@ -949,16 +895,16 @@ export function Profile() {
   );
 
   const motivationalBanner = (
-    <Card className="rounded-2xl bg-gradient-to-br from-blue-50/90 via-sky-50/50 to-blue-100/40 border border-blue-100 p-4 shadow-sm py-0 relative overflow-hidden">
-      <CardContent className="p-0 flex items-center gap-3.5">
-        <div className="flex items-center justify-center size-12 rounded-full bg-blue-600/10 text-[#0066FF] shrink-0">
+    <Card className="rounded-2xl border border-blue-100 bg-blue-50 p-4 shadow-sm">
+      <CardContent className="flex items-start gap-3 p-0">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-600/10">
           <Heart className="size-6 text-[#0066FF]" />
         </div>
-        <div>
-          <p className="font-bold text-[13px] text-slate-900 leading-snug">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-snug text-slate-900">
             Together for a Healthier Tomorrow
           </p>
-          <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+          <p className="mt-1 text-[13px] leading-relaxed text-slate-700">
             Small acts of service create a healthier, kinder world.
           </p>
         </div>
@@ -967,16 +913,16 @@ export function Profile() {
   );
 
   const accountStatusWidget = (
-    <Card className="rounded-2xl border border-slate-200/90 p-4 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
       <CardContent className="p-0">
-        <div className="flex items-center justify-between mb-1">
-          <p className="text-[12px] font-semibold text-slate-700">Account Status</p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13px] font-semibold text-slate-700">Account Status</p>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600">
             <span className="size-1.5 rounded-full bg-emerald-500" />
             Active
           </span>
         </div>
-        <p className="text-[11px] text-slate-500 leading-snug mt-1">
+        <p className="text-xs text-slate-500 leading-snug mt-1">
           Your account is active and in good standing.
         </p>
       </CardContent>
@@ -984,7 +930,7 @@ export function Profile() {
   );
 
   const memberSinceWidget = (
-    <Card className="rounded-2xl border border-slate-200/90 p-4 shadow-sm bg-white py-0">
+    <Card className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
       <CardContent className="p-0 flex items-start gap-3">
         <div className="flex items-center justify-center size-9 rounded-lg bg-blue-50 text-[#0066FF] shrink-0 mt-0.5">
           <Calendar className="size-4" />
@@ -992,7 +938,7 @@ export function Profile() {
         <div>
           <p className="text-[11px] font-medium text-slate-500">Member Since</p>
           <p className="text-[13px] font-bold text-slate-900 mt-0.5">Dec 22, 2025</p>
-          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+          <p className="text-xs text-slate-500 mt-0.5 leading-snug">
             Part of Medical Sewa family.
           </p>
         </div>
@@ -1001,16 +947,23 @@ export function Profile() {
   );
 
   /* ---------------------------------------------------------------- */
-  /*  Tab layout (persistent 3-column structure)                     */
+  /*  Profile layout                                                  */
   /* ---------------------------------------------------------------- */
 
   const profileLayout = (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[270px_1fr_250px] xl:grid-cols-[280px_1fr_260px] gap-4 sm:gap-5 items-start">
-      {/* Left sidebar */}
-      <div className="space-y-4">{profileSidebar}</div>
-
-      {/* Center main */}
-      <div className="space-y-4 min-w-0">
+    <div className={profileGrid}>
+      <div className="contents min-w-0 flex-col gap-4 @2xl/profile:flex @5xl/profile:contents">
+        {profileSidebar}
+        <aside className="contents min-w-0 flex-col gap-4 @2xl/profile:flex @5xl/profile:col-start-3 @5xl/profile:row-start-1">
+          {quickActions}
+          <div className="order-last grid min-w-0 gap-4">
+            {motivationalBanner}
+            {accountStatusWidget}
+            {memberSinceWidget}
+          </div>
+        </aside>
+      </div>
+      <div className={`@container/details min-w-0 space-y-4 @2xl/profile:col-start-2 @2xl/profile:row-start-1 ${activeTab === "overview" ? "" : "order-first @2xl/profile:order-none"}`}>
         {activeTab === "overview" && (
           <>
             {statsBar}
@@ -1023,14 +976,6 @@ export function Profile() {
         {activeTab === "professional" && professionalInfo}
         {activeTab === "address" && addressInfo}
         {activeTab === "security" && securityInfo}
-      </div>
-
-      {/* Right sidebar */}
-      <div className="space-y-4 md:col-span-2 lg:col-span-1">
-        {quickActions}
-        {motivationalBanner}
-        {accountStatusWidget}
-        {memberSinceWidget}
       </div>
     </div>
   );
@@ -1047,10 +992,10 @@ export function Profile() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-5">
+      <Main className="@container/profile flex flex-1 flex-col gap-4 @3xl/content:gap-5">
         {/* ── Page header ───────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
+        <header className="flex min-w-0 flex-col gap-4 @2xl/profile:flex-row @2xl/profile:items-center @2xl/profile:justify-between">
+          <div className="min-w-0">
             {isViewingOtherUser && (
               <Button
                 variant="outline"
@@ -1062,7 +1007,7 @@ export function Profile() {
                 Back to Master Search
               </Button>
             )}
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 [overflow-wrap:anywhere]">
               {isViewingOtherUser ? displayName : "My Profile"}
             </h1>
             <p className="text-sm text-slate-500 mt-0.5">
@@ -1071,18 +1016,12 @@ export function Profile() {
                 : "View your account details and keep your information up to date."}
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Quote box */}
-            <div className="hidden md:block rounded-xl bg-blue-50/70 border border-blue-100 px-4 py-2.5 text-right">
-              <p className="text-[13px] italic text-slate-600 leading-snug font-serif">
-                &ldquo;Serving with compassion for a healthier tomorrow.&rdquo;
-              </p>
-              <p className="text-[11px] font-semibold text-[#0066FF] mt-0.5">
-                ~ Medical Sewa 💙
-              </p>
-            </div>
-          </div>
-        </div>
+          <ProfileQuote quote={quotes?.first} placement="header" />
+          {quoteQuery.isError && !quoteQuery.data && <p role="alert" className="text-sm text-slate-800">
+            Profile quotes could not be loaded.{" "}
+            <button type="button" className="underline" onClick={() => void quoteQuery.refetch()}>Retry</button>
+          </p>}
+        </header>
 
         {/* ── Tab bar (custom pill-style, matching Figma) ──────── */}
         <ProfileTabs active={activeTab} onChange={setActiveTab} />

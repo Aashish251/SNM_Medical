@@ -12,35 +12,16 @@ export type ResetPassword = {
   confirmPassword: string;
 };
 
-export interface ForgotPasswordRequest {
-  email: string;
-}
-
-export interface ResetPasswordRequest {
-  // token: string;
-  newPassword: string;
-  passwordConfirmation?: string;
-}
-
-export interface ApiData{
-  matched_answers:number;
-  status?:string;
-  reg_id?:number;
-}
+export type ForgotPasswordRequest = SecurityQuestions;
+export type ResetPasswordRequest = ResetPassword & { resetToken: string };
 
 export interface ForgotPasswordResponse {
   success: boolean;
-  data?:ApiData;
+  data?: { resetToken: string };
   message?: string;
 }
 
 export interface ResetPasswordResponse {
   success: boolean;
   message?: string;
-}
-
-
-export interface UserRegIdObj {
-  status?: string;
-  regId?: number;
 }

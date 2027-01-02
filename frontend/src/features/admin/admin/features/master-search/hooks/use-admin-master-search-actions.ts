@@ -7,6 +7,7 @@ import {
   useGetChangeStatusMutation,
   useGetChangeUsersRoleMutation,
   useMasterSearchQuery,
+  masterSearchFilterKey,
   type MasterSearchPayload,
 } from "@shared/services/masterSearchApi";
 import {
@@ -30,8 +31,8 @@ export function useAdminMasterSearchActions({
   skip = false,
 }: UseAdminMasterSearchActionsParams) {
   const {
-    data: masterSearchData,
-    refetch,
+    data: lastSearch,
+    currentData: masterSearchData,
     isFetching,
     isLoading,
     isError,
@@ -50,10 +51,11 @@ export function useAdminMasterSearchActions({
     return masterSearchData.data.map(toMasterSearchUser);
   }, [masterSearchData?.data]);
 
-  const totalRecords =
-    masterSearchData?.pagination?.totalRecords ??
-    masterSearchData?.total ??
-    users.length;
+  const sameFilters = lastSearch?.filterKey === masterSearchFilterKey(searchPayload);
+  const statistics = skip ? undefined : masterSearchData?.statistics ??
+    (isFetching && sameFilters ? lastSearch?.statistics : undefined);
+  const totalRecords = statistics?.totalUsers ?? masterSearchData?.pagination?.totalRecords ??
+    masterSearchData?.total ?? 0;
 
   const roleForm = useForm<MasterSearchRoleFormValues>({
     mode: "onBlur",
@@ -74,12 +76,11 @@ export function useAdminMasterSearchActions({
         });
 
         await approvePromise;
-        await refetch();
       } catch (err) {
         toast.error(normalizeApiError(err).message);
       }
     },
-    [refetch, triggerGetChangeStatus]
+    [triggerGetChangeStatus]
   );
 
   const onExport = useCallback(async () => {
@@ -131,7 +132,6 @@ export function useAdminMasterSearchActions({
         });
 
         await updatePromise;
-        await refetch();
         onClearSelection();
         roleForm.reset(DEFAULT_ROLE_FORM_VALUES);
         return true;
@@ -140,13 +140,14 @@ export function useAdminMasterSearchActions({
         return false;
       }
     },
-    [onClearSelection, refetch, roleForm, selectedIds, triggerChangeUsersRole]
+    [onClearSelection, roleForm, selectedIds, triggerChangeUsersRole]
   );
 
   const isDeletedValue = roleForm.watch("isDeleted");
 
   return {
     users,
+    statistics,
     totalRecords,
     isFetching,
     isLoading,

@@ -184,7 +184,7 @@ export function EntityListTable<T extends { id: string }>({
           </TableBody>
         </Table>
       </div>
-      <DataTablePagination table={table} className="mt-auto" />
+      <DataTablePagination table={table} />
       <EntityListBulkActions
         table={table}
         entityLabel={config.title}

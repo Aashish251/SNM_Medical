@@ -1,22 +1,19 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useReportDefault } from "../reports-common/useReportDefault";
+import { useSamagamReportTitle } from "../reports-common/useSamagamReportTitle";
+import { ReportLayout, ReportToolbar } from "../reports-common/ReportLayout";
+import { escapeReportHtml } from "../reports-common/reportExportUtils";
+import { downloadSpreadsheet } from "../reports-common/spreadsheet";
+import { useState, useMemo, useEffect } from "react";
 import {
-  Printer,
-  FileSpreadsheet,
   Plus,
   Calendar,
   MapPin,
-  Building2,
 } from "lucide-react";
 import {
   useGetReportMetadataQuery,
 } from "../../services/reportsApi";
 import { useGetMasterRecordsQuery } from "../master/services/masterDataApi";
 import { TableSearchableSelect } from "../reports-common/TableSearchableSelect";
-import { Header } from "@admin/components/layout/header";
-import { Main } from "@admin/components/layout/main";
-import { ProfileDropdown } from "@admin/components/profile-dropdown";
-import { Search } from "@admin/components/search";
-import { ThemeSwitch } from "@admin/components/theme-switch";
 import { Button } from "@admin/components/ui/button";
 
 function fmtDisplay(k: string) {
@@ -34,7 +31,6 @@ const LS_KEY_MASTER = "report_master";
 interface StoredMaster {
   createdAt: number;
   data: {
-    reportTitle: string;
     data: Record<string, Record<string, { opd: number; ipd: number }>>;
     activeDates: string[];
     dateRows: Record<string, string[]>;
@@ -45,32 +41,35 @@ interface StoredMaster {
 
 const getStoredMaster = (): StoredMaster | null => {
   try {
-    const raw = localStorage.getItem(LS_KEY_MASTER);
+    const raw = sessionStorage.getItem(LS_KEY_MASTER);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.createdAt || !parsed?.data) {
-      localStorage.removeItem(LS_KEY_MASTER);
+      sessionStorage.removeItem(LS_KEY_MASTER);
       return null;
     }
     // Auto-delete if older than 24 hours
     if (Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-      localStorage.removeItem(LS_KEY_MASTER);
+      sessionStorage.removeItem(LS_KEY_MASTER);
       return null;
     }
     return parsed;
   } catch {
-    localStorage.removeItem(LS_KEY_MASTER);
+    sessionStorage.removeItem(LS_KEY_MASTER);
     return null;
   }
 };
 
+const EMPTY_DATES: string[] = [];
+const removePrintSheet = () => document.getElementById("master-print-sheet")?.remove();
+
 export function LiveMasterReport() {
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterLocations } = useGetMasterRecordsQuery({
     module: "sewalocation",
     search: "",
   });
   const { data: metaResponse } = useGetReportMetadataQuery();
-  const availableDates = metaResponse?.data?.availableDates || [];
 
   // Dynamic Locations loaded directly from the database table
   const sewaLocations = useMemo(() => {
@@ -97,21 +96,15 @@ export function LiveMasterReport() {
   // Restore persisted inputs from localStorage on load
   const storedMaster = useMemo(() => getStoredMaster(), []);
 
-  const [reportTitle, setReportTitle] = useState(
-    () => storedMaster?.data?.reportTitle || "58th Maharashtra Samagam Dispensary Master Report"
-  );
-
   // Single source of truth for (dateKey, location) -> { opd, ipd }
   const [data, setData] = useState<
     Record<string, Record<string, { opd: number; ipd: number }>>
   >(() => storedMaster?.data?.data || {});
 
   // Active dates
-  const [activeDates, setActiveDates] = useState<string[]>(
-    () => (storedMaster?.data?.activeDates && storedMaster.data.activeDates.length > 0)
-      ? storedMaster.data.activeDates
-      : ["2025-01-24", "2025-01-25", "2025-01-26"]
-  );
+  const suggestedDates = useMemo(() => metaResponse?.data?.availableDates?.slice(0, 3).map((entry) => entry.date), [metaResponse]);
+  const [chosenDates, setChosenDates] = useReportDefault(storedMaster?.data?.activeDates, suggestedDates);
+  const activeDates = chosenDates ?? EMPTY_DATES;
 
   // dateRows[dateKey] = [ dept1, dept2, ... ]
   const [dateRows, setDateRows] = useState<Record<string, string[]>>(
@@ -131,7 +124,7 @@ export function LiveMasterReport() {
   // Auto-save to localStorage on every change (inputs only, not totals)
   useEffect(() => {
     try {
-      const existingRaw = localStorage.getItem(LS_KEY_MASTER);
+      const existingRaw = sessionStorage.getItem(LS_KEY_MASTER);
       let createdAt = Date.now();
       if (existingRaw) {
         try {
@@ -141,30 +134,30 @@ export function LiveMasterReport() {
           }
         } catch {}
       }
-      localStorage.setItem(
+      sessionStorage.setItem(
         LS_KEY_MASTER,
         JSON.stringify({
           createdAt,
-          data: { reportTitle, data, activeDates, dateRows, activeDepts, deptCardDates },
+          data: { data, activeDates: chosenDates, dateRows, activeDepts, deptCardDates },
         })
       );
     } catch (e) {
       console.error("Failed to save master report to localStorage", e);
     }
-  }, [reportTitle, data, activeDates, dateRows, activeDepts, deptCardDates]);
+  }, [data, chosenDates, dateRows, activeDepts, deptCardDates]);
 
   // Auto-delete saved data after 24 hours (checked once a minute)
   useEffect(() => {
     const checkExpiry = () => {
-      const raw = localStorage.getItem(LS_KEY_MASTER);
+      const raw = sessionStorage.getItem(LS_KEY_MASTER);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (parsed?.createdAt && Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-            localStorage.removeItem(LS_KEY_MASTER);
+            sessionStorage.removeItem(LS_KEY_MASTER);
           }
         } catch {
-          localStorage.removeItem(LS_KEY_MASTER);
+          sessionStorage.removeItem(LS_KEY_MASTER);
         }
       }
     };
@@ -185,23 +178,26 @@ export function LiveMasterReport() {
         });
         return next;
       });
-      setDeptCardDates((prev) => {
-        const next = { ...prev };
-        sewaLocations.forEach((loc) => {
-          if (!next[loc]) {
-            next[loc] = [...activeDates];
-          }
-        });
-        return next;
-      });
     }
   }, [sewaLocations, activeDates]);
+
+  useEffect(() => {
+    if (!activeDates.length) return;
+    setDeptCardDates(prev => {
+      const missing = activeDepts.filter(location => !prev[location]?.length);
+      if (!missing.length) return prev;
+      const next = { ...prev };
+      for (const location of missing) next[location] = [...activeDates];
+      return next;
+    });
+  }, [activeDepts, activeDates]);
 
   const [newDateInput, setNewDateInput] = useState("");
   const [newDeptInput, setNewDeptInput] = useState("");
 
   const getVal = (dateKey: string, dept: string, field: "opd" | "ipd") => {
-    return data[dateKey]?.[dept]?.[field] ?? 0;
+    const count = Number(data[dateKey]?.[dept]?.[field] ?? 0);
+    return Number.isFinite(count) ? count : 0;
   };
 
   const setCellVal = (
@@ -237,7 +233,7 @@ export function LiveMasterReport() {
       return;
     }
     const nextDates = [...activeDates, newDateInput].sort();
-    setActiveDates(nextDates);
+    setChosenDates(nextDates);
     setDateRows((prev) => ({
       ...prev,
       [newDateInput]: prev[newDateInput] || [...sewaLocations],
@@ -257,7 +253,7 @@ export function LiveMasterReport() {
   };
 
   const removeDate = (dateKey: string) => {
-    setActiveDates((prev) => prev.filter((d) => d !== dateKey));
+    setChosenDates(activeDates.filter((d) => d !== dateKey));
     setDeptCardDates((prev) => {
       const updated: Record<string, string[]> = {};
       Object.keys(prev).forEach((dept) => {
@@ -268,17 +264,15 @@ export function LiveMasterReport() {
   };
 
   const changeDate = (idx: number, newVal: string) => {
-    if (!newVal) return;
+    if (!newVal || newVal === activeDates[idx]) return;
     const old = activeDates[idx];
     if (activeDates.includes(newVal) && old !== newVal) {
       alert("Date already in report.");
       return;
     }
-    setActiveDates((prev) => {
-      const next = [...prev];
-      next[idx] = newVal;
-      return next.sort();
-    });
+    const nextDates = [...activeDates];
+    nextDates[idx] = newVal;
+    setChosenDates(nextDates.sort());
     setDateRows((prev) => {
       const next = { ...prev };
       next[newVal] = next[old] || [...sewaLocations];
@@ -304,10 +298,11 @@ export function LiveMasterReport() {
 
   const addLocationRowToDate = (dateKey: string) => {
     const current = dateRows[dateKey] || [];
-    const next =
-      sewaLocations.find((d) => !current.includes(d)) ||
-      sewaLocations[0] ||
-      "Location";
+    const next = sewaLocations.find((d) => !current.includes(d));
+    if (!next) {
+      alert("All locations have already been added for this date.");
+      return;
+    }
     setDateRows((prev) => ({
       ...prev,
       [dateKey]: [...(prev[dateKey] || []), next],
@@ -332,6 +327,11 @@ export function LiveMasterReport() {
     newDept: string
   ) => {
     if (!newDept) return;
+    const current = dateRows[dateKey] || [];
+    if (current.some((loc, i) => i !== rowIdx && loc === newDept)) {
+      alert(`Location "${newDept}" is already added for this date.`);
+      return;
+    }
     setDateRows((prev) => {
       const updated = [...(prev[dateKey] || [])];
       updated[rowIdx] = newDept;
@@ -368,6 +368,10 @@ export function LiveMasterReport() {
   const changeDeptCardLocation = (ci: number, newDept: string) => {
     if (!newDept) return;
     const oldDept = activeDepts[ci];
+    if (activeDepts.some((d, i) => i !== ci && d === newDept)) {
+      alert(`Location "${newDept}" is already shown.`);
+      return;
+    }
     setActiveDepts((prev) => {
       const next = [...prev];
       next[ci] = newDept;
@@ -384,10 +388,13 @@ export function LiveMasterReport() {
   const addDateRowToDeptCard = (dept: string) => {
     const current = deptCardDates[dept] || [];
     const next = activeDates.find((d) => !current.includes(d));
-    const fallbackDate = activeDates[0] || new Date().toISOString().slice(0, 10);
+    if (!next) {
+      alert("All dates have already been added for this location.");
+      return;
+    }
     setDeptCardDates((prev) => ({
       ...prev,
-      [dept]: [...(prev[dept] || []), next || fallbackDate].sort(),
+      [dept]: [...(prev[dept] || []), next].sort(),
     }));
   };
 
@@ -409,6 +416,11 @@ export function LiveMasterReport() {
     newDate: string
   ) => {
     if (!newDate) return;
+    const current = deptCardDates[dept] || [];
+    if (current.some((d, i) => i !== di && d === newDate)) {
+      alert(`Date "${newDate}" is already added for this location.`);
+      return;
+    }
     setDeptCardDates((prev) => {
       const updated = [...(prev[dept] || [])];
       updated[di] = newDate;
@@ -417,265 +429,108 @@ export function LiveMasterReport() {
   };
 
   // ── Excel Export matching MasterReport.html ──
-  const exportToExcel = () => {
-    let html = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-      <head>
-        <meta charset="utf-8">
-        <style>
-          table { border-collapse: collapse; width: 100%; margin-bottom: 20px; font-family: Arial, sans-serif; }
-          th, td { border: 1px solid #ccc; padding: 6px; text-align: center; font-size: 11px; }
-          .banner { background: #FFFF00; font-size: 14px; font-weight: bold; text-align: center; padding: 10px; }
-          .date-header { background: #E8D8B8; font-weight: bold; font-size: 12px; }
-          .dept-header { background: #B0CCE0; font-weight: bold; font-size: 12px; }
-          .col-header { background: #F5F5F5; font-weight: bold; }
-          .total-row { background: #EEF4FB; font-weight: bold; }
-        </style>
-      </head>
-      <body>
-        <table>
-          <tr>
-            <th colspan="4" class="banner">${reportTitle}</th>
-          </tr>
-        </table>
-    `;
+  function reportTables() {
+    function summaryTable(heading: string, column: string, rows: { label: string; opd: number; ipd: number }[]) {
+      let totalOpd = 0;
+      let totalIpd = 0;
+      const body = rows.map(({ label, opd, ipd }) => {
+        totalOpd += opd;
+        totalIpd += ipd;
+        return `<tr><td>${escapeReportHtml(label)}</td><td>${opd}</td><td>${ipd}</td><td>${opd + ipd}</td></tr>`;
+      }).join("");
+      return `<table><colgroup><col style="width:40%"><col><col><col></colgroup><thead><tr><th colspan="4">${escapeReportHtml(heading)}</th></tr>
+        <tr><th>${column}</th><th>OPD</th><th>IPD</th><th>Total</th></tr></thead>
+        <tbody>${body}<tr class="total"><th>Total</th><td>${totalOpd}</td><td>${totalIpd}</td><td>${totalOpd + totalIpd}</td></tr></tbody></table>`;
+    }
 
-    // Date-wise section
-    html += `<h3>Date-wise Summary</h3>`;
-    activeDates.forEach((dateKey) => {
-      const rows = dateRows[dateKey] || [];
-      let sumOpd = 0;
-      let sumIpd = 0;
-      html += `
-        <table>
-          <tr><th colspan="4" class="date-header">${fmtDisplay(dateKey)}</th></tr>
-          <tr class="col-header">
-            <th>Location</th><th>OPD</th><th>IPD</th><th>Total</th>
-          </tr>
-      `;
-      rows.forEach((dept) => {
-        const opd = getVal(dateKey, dept, "opd");
-        const ipd = getVal(dateKey, dept, "ipd");
-        sumOpd += opd;
-        sumIpd += ipd;
-        html += `
-          <tr>
-            <td style="text-align:left;">${dept}</td>
-            <td>${opd}</td>
-            <td>${ipd}</td>
-            <td><b>${opd + ipd}</b></td>
-          </tr>
-        `;
-      });
-      html += `
-          <tr class="total-row">
-            <td><b>Total</b></td>
-            <td>${sumOpd}</td>
-            <td>${sumIpd}</td>
-            <td><b>${sumOpd + sumIpd}</b></td>
-          </tr>
-        </table>
-      `;
-    });
+    const byDate = activeDates.map(date => summaryTable(fmtDisplay(date), "Location",
+      (dateRows[date] ?? []).map(location => ({ label: location, opd: getVal(date, location, "opd"), ipd: getVal(date, location, "ipd") }))));
+    const byLocation = activeDepts.map(location => summaryTable(location, "Date",
+      (deptCardDates[location]?.length ? deptCardDates[location] : activeDates).map(date => ({
+        label: fmtDisplay(date), opd: getVal(date, location, "opd"), ipd: getVal(date, location, "ipd"),
+      }))));
+    return [{ heading: "Date-wise Summary", tables: byDate }, { heading: "Location-wise Summary", tables: byLocation }].map(({ heading, tables }) =>
+      `<section><h2>${heading}</h2><div class="tables">${tables.join("") || "<p>No rows selected.</p>"}</div></section>`
+    ).join("");
+  }
 
-    // Location-wise section
-    html += `<h3>Location-wise Summary</h3>`;
-    activeDepts.forEach((dept) => {
-      const dates = deptCardDates[dept] || activeDates;
-      let sumOpd = 0;
-      let sumIpd = 0;
-      html += `
-        <table>
-          <tr><th colspan="4" class="dept-header">${dept}</th></tr>
-          <tr class="col-header">
-            <th>Date</th><th>OPD</th><th>IPD</th><th>Total</th>
-          </tr>
-      `;
-      dates.forEach((dateKey) => {
-        const opd = getVal(dateKey, dept, "opd");
-        const ipd = getVal(dateKey, dept, "ipd");
-        sumOpd += opd;
-        sumIpd += ipd;
-        html += `
-          <tr>
-            <td>${fmtDisplay(dateKey)}</td>
-            <td>${opd}</td>
-            <td>${ipd}</td>
-            <td><b>${opd + ipd}</b></td>
-          </tr>
-        `;
-      });
-      html += `
-          <tr class="total-row">
-            <td><b>Total</b></td>
-            <td>${sumOpd}</td>
-            <td>${sumIpd}</td>
-            <td><b>${sumOpd + sumIpd}</b></td>
-          </tr>
-        </table>
-      `;
-    });
-
-    html += `</body></html>`;
-
-    const blob = new Blob(["\ufeff", html], {
-      type: "application/vnd.ms-excel",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "Master_Report.xls";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
+  const exportToExcel = () => downloadSpreadsheet("Master_Report", reportTables(), title);
+  useEffect(() => {
+    let previousTitle: string | undefined;
+    function finish() {
+      removePrintSheet();
+      if (previousTitle !== undefined) {
+        document.title = previousTitle;
+        previousTitle = undefined;
+      }
+    }
+    function prepare() {
+      previousTitle ??= document.title;
+      document.title = "Master Report";
+      removePrintSheet();
+      const sheet = document.createElement("article");
+      sheet.id = "master-print-sheet";
+      if (title) {
+        const heading = document.createElement("h1");
+        heading.textContent = title;
+        sheet.appendChild(heading);
+      }
+      // reportTables escapes labels and emits only numeric counts.
+      const tables = new DOMParser().parseFromString(reportTables(), "text/html").body;
+      sheet.append(...Array.from(tables.children));
+      document.body.appendChild(sheet);
+    }
+    window.addEventListener("beforeprint", prepare);
+    window.addEventListener("afterprint", finish);
+    return () => {
+      window.removeEventListener("beforeprint", prepare);
+      window.removeEventListener("afterprint", finish);
+      finish();
+    };
+  });
 
   return (
-    <>
-      <Header fixed>
-        <Search className="me-auto" />
-        <ThemeSwitch />
-        <ProfileDropdown />
-      </Header>
-
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
-        {/* Page heading */}
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Patient Master Report</h2>
-            <p className="text-muted-foreground">
-              Consolidated OPD and IPD footfall across dispensary centres and samagam dates.
-            </p>
-          </div>
-        </div>
-
+    <ReportLayout>
       <style>{`
-        @media print {
-          @page {
-            size: A4 landscape;
-            margin: 8mm;
-          }
-          .master-top-bar,
-          .master-date-bar,
-          .master-dept-ctrl-bar,
-          .master-remove-btn,
-          .master-add-row-btn,
-          .master-section-title {
-            display: none !important;
-          }
-          body {
-            padding: 0 !important;
-            background: #fff !important;
-            color: #000 !important;
-          }
-          .master-banner {
-            margin-bottom: 16px !important;
-            padding: 8px !important;
-            font-size: 13px !important;
-            border: none !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .master-grid-3 {
-            display: grid !important;
-            grid-template-columns: repeat(3, 1fr) !important;
-            gap: 10px !important;
-            margin-bottom: 20px !important;
-          }
-          .master-table-card {
-            border: 1px solid #999 !important;
-            box-shadow: none !important;
-          }
-          .date-header {
-            background: #e8d8b8 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .dept-header {
-            background: #b0cce0 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .master-num-input,
-          .master-date-cell,
-          .master-dept-select,
-          .date-header input,
-          .dept-header select {
-            border: none !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            -webkit-appearance: none !important;
-            appearance: none !important;
-            text-align: center !important;
-            font-size: 9px !important;
-            font-weight: bold !important;
-            pointer-events: none !important;
-          }
-          .master-table-card table th,
-          .master-table-card table td {
-            text-align: center !important;
-            padding: 4px 5px !important;
-            border: 1px solid #aaa !important;
-            font-size: 9px !important;
-          }
-          .master-table-card table tr.total-row td {
-            background: #e8f0fb !important;
-            font-weight: bold !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .master-action-col {
-            display: none !important;
-          }
-        }
-      `}</style>
+            /* Leave no page margin for browser headers and footers. Inset the report itself. */
+            @page { size: A4 landscape; margin: 0 }
+            @media screen { #master-print-sheet { display: none } }
+            @media print {
+              body:has(> #master-print-sheet) > :not(#master-print-sheet) { display: none !important }
+              body { display: block !important; margin: 0 !important; padding: 0 !important }
+              #master-print-sheet {
+                display: block !important; box-sizing: border-box; padding: 10mm;
+                -webkit-box-decoration-break: clone; box-decoration-break: clone;
+                font: 10pt Arial, sans-serif; color: #182534; print-color-adjust: exact
+              }
+              #master-print-sheet h1 { margin: 0 0 4mm; text-align: center; font-size: 16pt; font-weight: bold; overflow-wrap: anywhere }
+              #master-print-sheet h2 { margin: 3mm 0 2mm; font-size: 11pt; font-weight: bold; break-after: avoid }
+              #master-print-sheet .tables { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 3mm }
+              #master-print-sheet section:last-child .tables { grid-template-columns: repeat(4,minmax(0,1fr)) }
+              #master-print-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; break-inside: avoid }
+              #master-print-sheet :is(th,td) { border: 0.25mm solid #9da9b4; padding: 0.65mm 1mm; line-height: 1.18; text-align: right; overflow-wrap: anywhere }
+              #master-print-sheet tr { break-inside: avoid }
+              #master-print-sheet :is(th,td):first-child { text-align: left }
+              #master-print-sheet thead tr:first-child th { text-align: center; background: #dce6ef }
+              #master-print-sheet .total { font-weight: bold; background: #eef2f5 }
+            }
+          `}</style>
 
       {/* Main Full-Width Wrapper */}
       <div className="w-full space-y-4">
-        {/* Top Control Bar */}
-        <div className="master-top-bar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3.5 sm:p-4 shadow-sm">
-          <div className="flex items-center gap-2 flex-1 min-w-[280px]">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap flex items-center gap-1.5">
-              <Building2 className="size-4 text-primary shrink-0" />
-              Report Title:
-            </label>
-            <input
-              type="text"
-              className="flex-1 max-w-2xl rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={reportTitle}
-              onChange={(e) => setReportTitle(e.target.value)}
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs"
-              onClick={() => window.print()}
-            >
-              <Printer className="size-3.5" />
-              Print Report
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={exportToExcel}
-            >
-              <FileSpreadsheet className="size-3.5" />
-              Export to Excel
-            </Button>
-          </div>
-        </div>
-
-        {/* Polished Banner (Full Width) */}
-        <div className="master-banner rounded-lg bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-300 border border-amber-400/80 p-3 sm:p-3.5 text-center text-amber-950 font-bold text-base sm:text-lg tracking-wide shadow-sm">
-          {reportTitle}
-        </div>
+        <ReportToolbar
+          reportName="Master"
+          title={title}
+          notice={notice}
+          description="Consolidated OPD and IPD footfall across dispensary centres and dates."
+          ready={reportReady}
+          onPrint={() => window.print()}
+          onExport={exportToExcel}
+        />
 
         {/* ── Date-wise Control Bar ── */}
         <div className="master-date-bar flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/50 p-3 sm:p-3.5 shadow-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <label className="text-xs font-semibold text-muted-foreground whitespace-nowrap flex items-center gap-1">
               <Calendar className="size-3.5 text-primary" />
               Select Date:
@@ -729,7 +584,7 @@ export function LiveMasterReport() {
             Date-wise Summary
           </div>
 
-          <div className="master-grid-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="master-grid-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-3.5">
             {activeDates.map((dateKey, di) => {
               const rows = dateRows[dateKey] || [];
               let grandOpd = 0;
@@ -738,7 +593,7 @@ export function LiveMasterReport() {
               return (
                 <div
                   key={dateKey}
-                  className="master-table-card rounded-xl border border-slate-300/80 bg-white shadow-2xs overflow-hidden transition-all hover:shadow-sm"
+                  className="master-table-card min-w-0 rounded-xl border border-slate-300/80 bg-white shadow-2xs overflow-hidden transition-all hover:shadow-sm"
                 >
                   {/* Beige Date Header */}
                   <div className="date-header bg-[#e8d8b8] border-b border-[#dacab0] px-3 py-1.5 flex items-center justify-center">
@@ -750,6 +605,7 @@ export function LiveMasterReport() {
                     />
                   </div>
 
+                  <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
@@ -869,14 +725,28 @@ export function LiveMasterReport() {
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
 
-                  <button
-                    type="button"
-                    className="w-full py-1.5 bg-slate-50/70 hover:bg-blue-50/60 border-t border-dashed border-slate-200 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                    onClick={() => addLocationRowToDate(dateKey)}
-                  >
-                    <Plus className="size-3" /> Add Location Row
-                  </button>
+                  {(() => {
+                    const isAllLocationsAdded =
+                      sewaLocations.length > 0 &&
+                      (dateRows[dateKey] || []).length >= sewaLocations.length;
+                    return (
+                      <button
+                        type="button"
+                        disabled={isAllLocationsAdded}
+                        className="w-full py-1.5 bg-slate-50/70 hover:bg-blue-50/60 disabled:opacity-40 disabled:cursor-not-allowed border-t border-dashed border-slate-200 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        onClick={() => addLocationRowToDate(dateKey)}
+                        title={
+                          isAllLocationsAdded
+                            ? "All locations already added for this date"
+                            : "Add new location row"
+                        }
+                      >
+                        <Plus className="size-3" /> Add Location Row
+                      </button>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -885,13 +755,13 @@ export function LiveMasterReport() {
 
         {/* ── Location-wise Control Bar ── */}
         <div className="master-dept-ctrl-bar flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/50 p-3 sm:p-3.5 shadow-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <label className="text-xs font-semibold text-muted-foreground whitespace-nowrap flex items-center gap-1">
               <MapPin className="size-3.5 text-primary" />
               Select Location:
             </label>
             <select
-              className="rounded-lg border border-[#8aabcc] bg-white px-2.5 py-1 text-xs text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-medium"
+              className="max-w-full rounded-lg border border-[#8aabcc] bg-white px-2.5 py-1 text-xs text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-medium"
               value={newDeptInput}
               onChange={(e) => setNewDeptInput(e.target.value)}
             >
@@ -944,7 +814,7 @@ export function LiveMasterReport() {
             Location-wise Summary
           </div>
 
-          <div className="master-grid-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="master-grid-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-3.5">
             {activeDepts.map((dept, ci) => {
               const dates = deptCardDates[dept] || activeDates;
               let grandOpd = 0;
@@ -953,7 +823,7 @@ export function LiveMasterReport() {
               return (
                 <div
                   key={dept}
-                  className="master-table-card rounded-xl border border-slate-300/80 bg-white shadow-2xs overflow-hidden transition-all hover:shadow-sm"
+                  className="master-table-card min-w-0 rounded-xl border border-slate-300/80 bg-white shadow-2xs overflow-hidden transition-all hover:shadow-sm"
                 >
                   {/* Blue Location Header */}
                   <div className="dept-header bg-[#b0cce0] border-b border-[#9ec0d8] px-3 py-1.5 flex items-center justify-center">
@@ -967,6 +837,7 @@ export function LiveMasterReport() {
                     />
                   </div>
 
+                  <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
@@ -1089,21 +960,34 @@ export function LiveMasterReport() {
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
 
-                  <button
-                    type="button"
-                    className="w-full py-1.5 bg-slate-50/70 hover:bg-blue-50/60 border-t border-dashed border-slate-200 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                    onClick={() => addDateRowToDeptCard(dept)}
-                  >
-                    <Plus className="size-3" /> Add Date Row
-                  </button>
+                  {(() => {
+                    const isAllDatesAdded =
+                      activeDates.length > 0 &&
+                      (deptCardDates[dept] || []).length >= activeDates.length;
+                    return (
+                      <button
+                        type="button"
+                        disabled={isAllDatesAdded}
+                        className="w-full py-1.5 bg-slate-50/70 hover:bg-blue-50/60 disabled:opacity-40 disabled:cursor-not-allowed border-t border-dashed border-slate-200 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        onClick={() => addDateRowToDeptCard(dept)}
+                        title={
+                          isAllDatesAdded
+                            ? "All dates already added for this location"
+                            : "Add new date row"
+                        }
+                      >
+                        <Plus className="size-3" /> Add Date Row
+                      </button>
+                    );
+                  })()}
                 </div>
               );
             })}
           </div>
         </div>
       </div>
-      </Main>
-    </>
+    </ReportLayout>
   );
 }

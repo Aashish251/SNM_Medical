@@ -18,7 +18,6 @@ export function MobileDrawer({
   handleLogout,
   isAuthenticated,
   openDropdown,
-  loggedInUserDetailsId,
   authUserType,
   toggleDropdown,
 }: MobileDrawerProps) {
@@ -38,18 +37,18 @@ export function MobileDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ duration: 0.3 }}
-            className="fixed right-0 top-0 h-full w-72 z-50 bg-to-bottom-theme-gradient text-white p-4 shadow-lg"
+            className="fixed right-0 top-0 h-dvh w-72 max-w-full overflow-y-auto overscroll-contain z-50 bg-to-bottom-theme-gradient font-sewa text-white p-4 shadow-lg"
           >
             <div className="font-bold text-lg mb-4 flex justify-between w-full">
-              <span className="text-white font-semibold transition capitalize">
+              <span className="min-w-0 break-words text-white font-semibold transition capitalize">
                 {userName && `${userName} Ji`}
               </span>
-              <button onClick={onClose}>
+              <button aria-label="Close navigation menu" className="grid size-11 shrink-0 place-items-center" onClick={onClose}>
                 <IoMdClose className="text-[25px] cursor-pointer" />
               </button>
             </div>
 
-            <div className="flex flex-col space-y-1">
+            <div className="flex flex-col space-y-1 font-medium">
               {navLinks.map((link, index) =>
                 link.children && link.children.length > 0 ? (
                   <div key={link.text ?? index}>
@@ -82,11 +81,7 @@ export function MobileDrawer({
                 ) : (
                   <Link
                     key={link.href ?? index}
-                    to={handleNavigate(
-                      link.href ?? "",
-                      authUserType,
-                      loggedInUserDetailsId ? String(loggedInUserDetailsId) : ""
-                    )}
+                    to={handleNavigate(link.href ?? "", authUserType)}
                     className="block px-4 py-3 hover:bg-purple-600/30 transition"
                     onClick={onClose}
                   >

@@ -4,6 +4,9 @@ export interface DutyChartEntry {
   id: string;
   chartId: number;
   entryId: number;
+  regId?: number | null;
+  sewaLocationId: number | null;
+  sewaLocation: string;
   title: string;
   department: string;
   date: string;
@@ -25,21 +28,18 @@ export interface DutyChartListResponse {
   };
 }
 
-export interface CreateEntryPayload {
-  title: string;
+export interface CreateEntryPayload extends UpdateEntryPayload {
   department: string;
   date: string;
-  name: string;
-  contact: string;
-  shift: string;
-  status?: string;
 }
 
 export interface UpdateEntryPayload {
+  sewaLocationId: number;
   name: string;
   contact: string;
   shift: string;
   status?: string;
+  regId?: number | null;
 }
 
 export interface DutyDepartmentOption {
@@ -50,6 +50,7 @@ export interface DutyDepartmentOption {
 
 export interface DutyStaffOption {
   id?: number;
+  regId?: number;
   label: string;
   value: string;
   contact?: string;
@@ -73,6 +74,8 @@ export interface DutyStaffResponse {
   data?: {
     items?: Array<{
       id?: number;
+      regId?: number;
+      reg_id?: number;
       label?: string;
       value?: string;
       contact?: string;
@@ -134,15 +137,19 @@ export const dutyChartApi = baseApi.injectEndpoints({
             }
             return true;
           })
-          .map((item) => ({
-            id: item.id,
-            label: item.label || item.full_name || item.value || "",
-            value: item.label || item.full_name || item.value || "",
-            contact: item.contact || "",
-            departmentId: item.departmentId ?? item.department_id ?? null,
-            department: item.department || "",
-            isApproved: true,
-          }));
+          .map((item) => {
+            const resolvedRegId = item.regId ?? item.reg_id ?? item.id;
+            return {
+              id: resolvedRegId,
+              regId: resolvedRegId,
+              label: item.label || item.full_name || item.value || "",
+              value: item.label || item.full_name || item.value || "",
+              contact: item.contact || "",
+              departmentId: item.departmentId ?? item.department_id ?? null,
+              department: item.department || "",
+              isApproved: true,
+            };
+          });
       },
       providesTags: [{ type: "DutyChart", id: "STAFF" }],
     }),

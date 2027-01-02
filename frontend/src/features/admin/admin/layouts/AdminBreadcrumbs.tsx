@@ -5,6 +5,7 @@ import { cn } from "@admin/lib/utils";
 
 const LABELS: Record<string, string> = {
   dashboard: "Dashboard",
+  content: "Website Content",
   users: "Add New Registration",
   "registration-report": "Registration Report",
   "daily-report": "Daily Report",
@@ -16,6 +17,8 @@ const LABELS: Record<string, string> = {
   state: "State",
   qualification: "Qualification",
   department: "Department",
+  location: "Seva Location",
+  sewalocation: "Seva Location",
   availability: "Availability",
   "shift-time": "Shift Time",
   "free-health-checkup": "Free Health Checkup",
@@ -47,7 +50,7 @@ export function AdminBreadcrumbs() {
   });
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4">
+    <nav aria-label="Breadcrumb">
       <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
         <li>
           <Link to={ROUTE_ADMIN_BASE + "/dashboard"} className="hover:text-primary">

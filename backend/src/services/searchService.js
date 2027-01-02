@@ -1,35 +1,44 @@
 const { promisePool } = require('../config/database');
-const ExcelJS = require('exceljs');
 const logger = require('../utils/logger');
 
-const toCamelCase = (obj) => {
-  const newObj = {};
-  Object.keys(obj).forEach((key) => {
-    const camelKey = key
-      .toLowerCase()
-      .replace(/_([a-z])/g, (g) => g[1].toUpperCase());
-    newObj[camelKey] = obj[key];
-  });
-  return newObj;
-};
-
-exports.getSewaLocations = async () => {
-  let connection;
-  try {
-    connection = await promisePool.getConnection();
-    const [resultSets] = await connection.execute(
-      `CALL sp_get_sewalocation_by_id(?)`,
-      [0] // 0 => get all sewa locations
-    );
-    const results = resultSets[0] || resultSets;
-    return results.map(toCamelCase);
-  } catch (error) {
-    logger.error('getSewaLocations Error', { error: error.message });
-    throw error;
-  } finally {
-    if (connection) connection.release();
+// mysql2 can return BIGINT counts as strings. Never infer totals from a page.
+function readCount(value) {
+  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error('Invalid Master Search statistics returned by the stored procedure');
   }
-};
+  return value;
+}
+
+// The pre-migration procedure returns only rows and a mysql2 result header.
+// Keep search and export working during rollout and after a database rollback.
+// The upgraded procedure never takes this path.
+async function legacySearchCounts(connection, filters) {
+  const [searchKey, ...idsAndFlags] = filters;
+  const columns = ['department_id', 'qualification_id', 'sewa_location_id',
+    'city_id', 'state_id', 'is_present', 'pass_entry'];
+  const conditions = [];
+  const values = [];
+  if (searchKey !== '') {
+    conditions.push('(CAST(reg_id AS CHAR) LIKE ? OR full_name LIKE ? OR mobile_no LIKE ? OR email LIKE ?)');
+    values.push(...Array(4).fill('%' + searchKey + '%'));
+  }
+  columns.forEach((column, index) => {
+    if (idsAndFlags[index] != null) {
+      conditions.push(column + ' = ?');
+      values.push(idsAndFlags[index]);
+    }
+  });
+  const [[counts]] = await connection.query(
+    `SELECT COUNT(*) AS TOTAL_RECORDS,
+            COUNT(CASE WHEN is_approved = 1 AND is_deleted = 0 THEN 1 END) AS ACTIVE_USERS,
+            COUNT(CASE WHEN is_approved = 0 AND is_deleted = 0 THEN 1 END) AS PENDING_USERS,
+            COUNT(CASE WHEN is_deleted = 1 THEN 1 END) AS DELETED_USERS
+       FROM registration_tbl${conditions.length ? ' WHERE ' + conditions.join(' AND ') : ''}`,
+    values
+  );
+  return counts;
+}
 
 exports.masterSearch = async ({
   searchKey = null,
@@ -46,95 +55,39 @@ exports.masterSearch = async ({
   sortOrder = 'ASC'
 }) => {
   let connection;
+  let transaction = false;
   const normalizedPage = Math.max(Number.parseInt(page, 10) || 1, 1);
   const normalizedLimit = Math.max(Number.parseInt(limit, 10) || 10, 1);
 
   try {
     connection = await promisePool.getConnection();
 
-    //  Call SP with 10 parameters (as per your definition)
+    // The aggregate and the page must see the same snapshot during approvals.
+    // SET TRANSACTION applies only to the next transaction on this connection.
+    await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    await connection.beginTransaction();
+    transaction = true;
+    const filters = [searchKey ?? '', departmentId, qualificationId, sewaLocationId,
+      cityId, stateId, isPresent, passEntry];
     const [resultSets] = await connection.query(
       'CALL sp_master_search(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        searchKey,
-        departmentId,
-        qualificationId,
-        sewaLocationId,
-        cityId,
-        stateId,
-        isPresent,
-        passEntry,
-        normalizedPage,
-        normalizedLimit
-      ]
+      [...filters, normalizedPage, normalizedLimit]
     );
 
-    /**
-     *  MySQL returns 2 result sets from your SP:
-     *  - resultSets[0] → actual paginated data
-     *  - resultSets[1] → total count (from SELECT FOUND_ROWS())
-     */
-    const results = resultSets[0] || [];
-    const totalCountRow = resultSets[1]?.[0] || {};
-    let totalRecords = Number(
-      totalCountRow.TOTAL_RECORDS ??
-      totalCountRow.totalRecords ??
-      totalCountRow.total_records ??
-      totalCountRow.count
-    );
+    const [results, summary] = resultSets;
+    const legacy = resultSets.length === 2 && !Array.isArray(summary) && summary?.affectedRows != null;
+    const counts = legacy ? await legacySearchCounts(connection, filters) : summary?.[0];
+    const statistics = {
+      totalUsers: readCount(counts?.TOTAL_RECORDS),
+      activeUsers: readCount(counts?.ACTIVE_USERS),
+      pendingUsers: readCount(counts?.PENDING_USERS),
+      deletedUsers: readCount(counts?.DELETED_USERS),
+    };
+    const totalRecords = statistics.totalUsers;
+    await connection.commit();
+    transaction = false;
 
-    // Determine total records
-    if (!totalRecords && totalRecords !== 0) {
-      // Fast path: if on page 1 and fewer results than page limit, total is exact results length
-      if (normalizedPage === 1 && results.length < normalizedLimit) {
-        totalRecords = results.length;
-      } else {
-        // Lean COUNT query directly on registration_tbl without any redundant table joins
-        const countParams = [];
-        let countQuery = `SELECT COUNT(1) as total FROM registration_tbl r WHERE 1=1`;
-        
-        if (searchKey) {
-          countQuery += ` AND (CAST(r.reg_id AS CHAR) LIKE ? OR r.full_name LIKE ? OR r.mobile_no LIKE ? OR r.email LIKE ?)`;
-          const likeKey = `%${searchKey}%`;
-          countParams.push(likeKey, likeKey, likeKey, likeKey);
-        }
-        if (departmentId !== null && departmentId !== undefined) {
-          countQuery += ` AND r.department_id = ?`;
-          countParams.push(departmentId);
-        }
-        if (qualificationId !== null && qualificationId !== undefined) {
-          countQuery += ` AND r.qualification_id = ?`;
-          countParams.push(qualificationId);
-        }
-        if (sewaLocationId !== null && sewaLocationId !== undefined) {
-          countQuery += ` AND r.sewa_location_id = ?`;
-          countParams.push(sewaLocationId);
-        }
-        if (cityId !== null && cityId !== undefined) {
-          countQuery += ` AND r.city_id = ?`;
-          countParams.push(cityId);
-        }
-        if (stateId !== null && stateId !== undefined) {
-          countQuery += ` AND r.state_id = ?`;
-          countParams.push(stateId);
-        }
-        if (isPresent !== null && isPresent !== undefined) {
-          countQuery += ` AND r.is_present = ?`;
-          countParams.push(isPresent);
-        }
-        if (passEntry !== null && passEntry !== undefined) {
-          countQuery += ` AND r.pass_entry = ?`;
-          countParams.push(passEntry);
-        }
-
-        const [[countResult]] = await connection.query(countQuery, countParams);
-        totalRecords = Number(countResult?.total) || results.length;
-      }
-    }
-
-    totalRecords = Number(totalRecords) || results.length;
-
-    //  Convert column names to camelCase
+    // Convert column names to camelCase
     const formattedResults = results.map((row) => {
       const formatted = {};
       Object.keys(row).forEach((key) => {
@@ -163,7 +116,7 @@ exports.masterSearch = async ({
       totalRecords
     };
 
-    //  Optional: apply frontend sorting (if MySQL doesn’t do it)
+    // Keep the existing page sort independent of the filtered counts.
     formattedResults.sort((a, b) => {
       const rawA = a?.[sortBy];
       const rawB = b?.[sortBy];
@@ -184,9 +137,13 @@ exports.masterSearch = async ({
 
     return {
       data: formattedResults,
-      pagination
+      pagination,
+      statistics
     };
   } catch (error) {
+    if (transaction) {
+      try { await connection.rollback(); } catch { connection.destroy(); connection = null; }
+    }
     logger.error('Master Search Service Error', { error: error.message, stack: error.stack });
     throw error;
   } finally {
@@ -222,89 +179,42 @@ exports.approveUser = async (regId) => {
 };
 
 
-//  Update selected users' values
-exports.updateSelectedUsers = async (userUpdates) => {
-  let connection;
+// This allowlist also keeps SQL column names independent of request keys.
+const patchFields = ['is_present', 'pass_entry', 'department_id', 'qualification_id', 'sewa_location_id', 'is_deleted', 'is_admin', 'remark', 'samagam_held_in', 'onduty'];
+const optionalText = new Set(['remark', 'samagam_held_in', 'onduty']);
+const invalidPatch = message => Object.assign(new Error(message), { status: 400 });
+
+exports.updateSelectedUsers = async users => {
+  if (!Array.isArray(users) || !users.length) throw invalidPatch('At least one user is required.');
+  const patches = users.map(user => {
+    const id = Number(user?.reg_id);
+    if (!Number.isSafeInteger(id) || id < 1) throw invalidPatch('Invalid registration ID.');
+    const fields = patchFields.filter(field => user[field] != null && !(optionalText.has(field) && user[field] === ''));
+    if (!fields.length) throw invalidPatch('Each user must have at least one update.');
+    return { id, fields, values: fields.map(field => user[field]) };
+  }).sort((a, b) => a.id - b.id);
+  const ids = patches.map(patch => patch.id);
+  if (new Set(ids).size !== ids.length) throw invalidPatch('Duplicate registration ID.');
+  let connection = await promisePool.getConnection();
+  let transaction = false;
   try {
-    connection = await promisePool.getConnection();
-
-    const queries = userUpdates.map((u) => {
-      // Build dynamic UPDATE query based on provided fields
-      const updateFields = [];
-      const updateValues = [];
-
-      if (u.is_present !== undefined && u.is_present !== null) {
-        updateFields.push('is_present = ?');
-        updateValues.push(u.is_present);
-      }
-
-      if (u.pass_entry !== undefined && u.pass_entry !== null) {
-        updateFields.push('pass_entry = ?');
-        updateValues.push(u.pass_entry);
-      }
-
-      if (u.department_id !== undefined && u.department_id !== null) {
-        updateFields.push('department_id = ?');
-        updateValues.push(u.department_id);
-      }
-
-      if (u.qualification_id !== undefined && u.qualification_id !== null) {
-        updateFields.push('qualification_id = ?');
-        updateValues.push(u.qualification_id);
-      }
-
-      if (u.sewa_location_id !== undefined && u.sewa_location_id !== null) {
-        updateFields.push('sewa_location_id = ?');
-        updateValues.push(u.sewa_location_id);
-      }
-
-      if (u.is_deleted !== undefined && u.is_deleted !== null) {
-        updateFields.push('is_deleted = ?');
-        updateValues.push(u.is_deleted);
-      }
-
-      if (u.is_admin !== undefined && u.is_admin !== null) {
-        updateFields.push('is_admin = ?');
-        updateValues.push(u.is_admin);
-      }
-
-      if (u.remark !== undefined && u.remark !== null && u.remark !== '') {
-        updateFields.push('remark = ?');
-        updateValues.push(u.remark);
-      }
-
-      if (u.samagam_held_in !== undefined && u.samagam_held_in !== null && u.samagam_held_in !== '') {
-        updateFields.push('samagam_held_in = ?');
-        updateValues.push(u.samagam_held_in);
-      }
-
-      if (u.onduty !== undefined && u.onduty !== null && u.onduty !== '') {
-        updateFields.push('onduty = ?');
-        updateValues.push(u.onduty);
-      }
-
-      // Return early if no fields to update
-      if (updateFields.length === 0) {
-        return Promise.resolve();
-      }
-
-      // Add regId at the end for WHERE clause
-      updateValues.push(u.reg_id);
-
-      return connection.execute(
-        `UPDATE registration_tbl 
-         SET ${updateFields.join(', ')} 
-         WHERE reg_id = ?`,
-        updateValues
-      );
-    });
-
-    await Promise.all(queries);
+    await connection.beginTransaction();
+    transaction = true;
+    const placeholders = ids.map(() => '?').join(', ');
+    const [rows] = await connection.execute(`SELECT reg_id FROM registration_tbl WHERE reg_id IN (${placeholders}) ORDER BY reg_id FOR UPDATE`, ids);
+    if (rows.length !== ids.length) throw Object.assign(new Error('One or more users were not found.'), { status: 404 });
+    for (const { id, fields, values } of patches) {
+      const assignments = fields.map(field => field + ' = ?').join(', ');
+      await connection.execute(`UPDATE registration_tbl SET ${assignments} WHERE reg_id = ?`, [...values, id]);
+    }
+    await connection.commit();
     return true;
   } catch (error) {
-    logger.error('updateSelectedUsers Service Error', { error: error.message, count: userUpdates?.length });
+    if (transaction) {
+      try { await connection.rollback(); } catch { connection.destroy(); connection = null; }
+    }
     throw error;
   } finally {
-    if (connection) connection.release();
+    connection?.release();
   }
 };

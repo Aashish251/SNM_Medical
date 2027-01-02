@@ -20,19 +20,55 @@ type ChangeStatusPayload = {
   regId: number;
 };
 
+type SearchRow = Omit<SearchResponse["data"][number], "isApproved"> & {
+  isApproved?: unknown;
+  isapproved?: unknown;
+  approved?: unknown;
+};
+
+type SearchApiResponse = Omit<SearchResponse, "data"> & { data: SearchRow[] };
+
+export function normalizeSearchResponse(response: SearchApiResponse): SearchResponse {
+  return {
+    ...response,
+    data: response.data.map((row) => {
+      const flag = row.isApproved ?? row.isapproved ?? row.approved;
+      const approved = flag === true || flag === 1 ||
+        (typeof flag === "string" && ["1", "yes", "true"].includes(flag.trim().toLowerCase()));
+      return { ...row, isApproved: approved ? 1 : 0 };
+    }),
+  };
+}
+
+// Pages and sort orders can share the last known statistics for the same filters.
+// Keep the full payload as RTK Query's cache key so rows stay page-specific.
+export function masterSearchFilterKey(payload: MasterSearchPayload) {
+  return JSON.stringify([
+    payload.searchKey, payload.departmentId, payload.qualificationId,
+    payload.sewaLocationId, payload.cityId, payload.stateId,
+    payload.isPresent, payload.passEntry,
+  ]);
+}
+
+type CachedSearchResponse = SearchResponse & { filterKey: string };
+
 type ChangeUsersRolePayload = Record<string, unknown> & {
   regId: string;
 };
 
 export const MasterSearchApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    masterSearch: builder.query<SearchResponse, MasterSearchPayload>({
+    masterSearch: builder.query<CachedSearchResponse, MasterSearchPayload>({
       query: (payload) => ({
         url: "/api/search/master",
         method: "POST",
         body: payload,
       }),
       providesTags: [{ type: "MasterSearch", id: "LIST" }],
+      transformResponse: (response: SearchApiResponse, _meta, payload) => ({
+        ...normalizeSearchResponse(response),
+        filterKey: masterSearchFilterKey(payload),
+      }),
     }),
 
     getChangeStatus: builder.mutation<unknown, ChangeStatusPayload>({

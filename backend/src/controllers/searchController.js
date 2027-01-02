@@ -4,25 +4,18 @@ const logger = require('../utils/logger');
 
 exports.masterSearch = async (req, res) => {
   try {
-    const result = await searchService.masterSearch(req.body);
-    const data = result?.data || [];
-    const pagination = result?.pagination || {
-      current: req.body.page || 1,
-      total: 1,
-      pageSize: req.body.limit || 10,
-      count: data.length,
-      totalRecords: data.length
-    };
+    const { data, pagination, statistics } = await searchService.masterSearch(req.body);
 
     res.status(200).json({
       success: true,
       message: `Found ${pagination.totalRecords} record(s)`,
       data,
       total: pagination.totalRecords,
-      pagination
+      pagination,
+      statistics
     });
   } catch (error) {
-    logger.error('Master Search Error', { error: error.message, filters: req.body });
+    logger.error('Master Search Error', { requestId: req.id });
     res.status(500).json({
       success: false,
       message: 'Failed to perform master search',
@@ -41,18 +34,14 @@ exports.exportSearch = async (req, res) => {
       limit: req.body.limit || 1000000
     });
 
-    const data = result?.data || [];
-
-    if (!Array.isArray(data) || data.length === 0) {
-      return res.status(200).json({ success: true, message: 'No data to export', data: [] });
-    }
+    const data = Array.isArray(result?.data) ? result.data : [];
 
     // Create workbook & worksheet
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Master Search');
 
     // sanitize / flatten objects and prepare headers
-    const firstRow = data[0];
+    const firstRow = data[0] ?? {};
     const keys = Object.keys(firstRow);
 
     // Create readable headers e.g., fullName -> Full Name
@@ -138,7 +127,7 @@ exports.updateSelected = async (req, res) => {
     logger.info('Bulk user update completed', { count: users.length });
     res.json({ success: true, message: 'Users updated successfully' });
   } catch (error) {
-    logger.error('Bulk user update failed', { error: error.message, count: req.body?.users?.length });
-    res.status(500).json({ success: false, message: 'Update failed' });
+    logger.error('Bulk user update failed', { count: req.body?.users?.length });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Update failed' });
   }
 };

@@ -84,6 +84,11 @@ export const dashboardApi = baseApi.injectEndpoints({
       providesTags: ["Patients"],
       keepUnusedDataFor: 60,
     }),
+    getHealthDriveCount: builder.query<number, void>({
+      query: () => "/api/community/health-drives",
+      transformResponse: (response: { data: { count: number } }) => response.data.count,
+      keepUnusedDataFor: 60,
+    }),
     getBloodDrivesList: builder.query<{ success: boolean; data: BloodDriveItem[] | { items: BloodDriveItem[] } }, void>({
       query: () => ({
         url: "/api/community/blood-drives",
@@ -99,6 +104,7 @@ export const {
   useGetAdminSummaryQuery,
   useGetDashboardStatsQuery,
   useGetRecentPatientsQuery,
+  useGetHealthDriveCountQuery,
   useGetBloodDrivesListQuery,
   useLazyGetAdminSummaryQuery,
   useLazyGetDashboardStatsQuery,

@@ -1,6 +1,7 @@
 import { DotsHorizontalIcon } from "@radix-ui/react-icons";
 import { type Row } from "@tanstack/react-table";
-import { Eye, Trash2, UserPen } from "lucide-react";
+import { Eye, Printer, Trash2, UserPen } from "lucide-react";
+import { printPrescription } from "../printPrescription";
 import { Button } from "@admin/components/ui/button";
 import {
   DropdownMenu,
@@ -53,6 +54,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuShortcut>
             <UserPen size={16} />
           </DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => printPrescription(row.original)}>
+          Print prescription
+          <DropdownMenuShortcut><Printer size={16} /></DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -50,38 +50,25 @@ export function RecentActivityCard({
 
   return (
     <div
-      className={cn(
-        "group flex items-start gap-3.5 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs transition-all hover:border-slate-300 hover:bg-slate-50/60 hover:shadow-sm dark:border-slate-800 dark:bg-card dark:hover:bg-slate-900/60",
-        className
-      )}
+      className={cn("flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-muted/50", className)}
     >
-      <div
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105",
-          config.bg
-        )}
-      >
-        <Icon className="size-4.5" />
+      <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl", config.bg)}>
+        <Icon aria-hidden className="size-6" />
       </div>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold text-foreground">
-            {activity.title}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-1 basis-56">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="break-words text-sm font-semibold">{activity.title}</p>
+            {activity.badge && (
+              <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{activity.badge}</span>
+            )}
+          </div>
+          <p className="mt-0.5 break-words text-sm text-slate-600 dark:text-slate-300">
+            {activity.description}
           </p>
-          {activity.badge && (
-            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              {activity.badge}
-            </span>
-          )}
         </div>
-
-        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-          {activity.description}
-        </p>
-
-        <div className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground/80">
-          <Clock className="size-3" />
+        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <Clock aria-hidden className="size-4" />
           <span>{activity.timestamp}</span>
         </div>
       </div>

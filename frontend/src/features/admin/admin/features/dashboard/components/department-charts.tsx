@@ -18,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@admin/components/ui/card";
-import { departmentChartData } from "../data/dashboard-data";
 import type { DepartmentStatItem } from "../services/dashboardApi";
 
 interface DepartmentChartsProps {
@@ -34,11 +33,7 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
         fill: item.color || "#3B82F6",
       }));
     }
-    return departmentChartData.labels.map((label, i) => ({
-      name: label,
-      value: departmentChartData.values[i] || 0,
-      fill: departmentChartData.colors[i] || "#3B82F6",
-    }));
+    return [];
   }, [departmentStats]);
 
   const barChartData = React.useMemo(() => {
@@ -54,8 +49,10 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
     return chartItems.reduce((acc, curr) => acc + curr.value, 0);
   }, [chartItems]);
 
+  if (!chartItems.length) return <p>{departmentStats ? "No departments recorded." : "Department statistics unavailable."}</p>;
+
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 @5xl/content:grid-cols-2">
       {/* Bar Chart */}
       <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-card">
         <CardHeader className="flex flex-row items-start justify-between pb-2">
@@ -64,7 +61,7 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
               Department Utilization
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
-              Staff distribution ranked across active departments
+              Departments ranked by assigned registrations
             </CardDescription>
           </div>
           <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
@@ -122,11 +119,11 @@ export function DepartmentCharts({ departmentStats }: DepartmentChartsProps) {
               Department Distribution
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
-              Percentage share of active staff by department
+              Share of assigned registrations by department
             </CardDescription>
           </div>
           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
-            {totalStaff} Total Staff
+            {totalStaff} Assigned Registrations
           </span>
         </CardHeader>
         <CardContent className="pt-2">

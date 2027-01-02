@@ -10,6 +10,7 @@
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { randomUUID } = require("node:crypto");
 const logger = require("../utils/logger");
 
 // Temporary directory for local storage
@@ -31,14 +32,17 @@ const storage = multer.diskStorage({
   },
 
   filename: (req, file, cb) => {
-    const safeName =
-      file.originalname.replace(/\s+/g, "_").replace(/[^\w.-]/g, "");
-    cb(null, `${Date.now()}_${safeName}`);
+    const filename = randomUUID();
+    // A validated file is moved or removed by storage. Discard leftover staging files.
+    const cleanup = () => fs.promises.rm(path.join(TEMP_UPLOAD_DIR, filename), { force: true })
+      .catch(() => logger.warn('Temporary upload cleanup failed'));
+    req.res.once('close', cleanup);
+    cb(null, filename);
   }
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowed = [".jpg", ".jpeg", ".png", ".pdf"];
+  const allowed = file.fieldname === "certificate" ? [".jpg", ".jpeg", ".png", ".pdf"] : [".jpg", ".jpeg", ".png"];
   const ext = path.extname(file.originalname).toLowerCase();
 
   if (!allowed.includes(ext)) {
@@ -49,11 +53,12 @@ const fileFilter = (req, file, cb) => {
   cb(null, true);
 };
 
-const upload = multer({
+const createUpload = (fileSize) => multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }
+  limits: { files: 2, fields: 50, fieldSize: 65536, parts: 52, fileSize }
 });
 
-module.exports = upload;
+module.exports = createUpload(5 * 1024 * 1024);
+module.exports.registrationUpload = createUpload(2 * 1024 * 1024);
 

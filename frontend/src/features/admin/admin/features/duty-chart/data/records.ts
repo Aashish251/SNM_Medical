@@ -1,7 +1,11 @@
 import { useGetDutyDepartmentsQuery, useGetDutyStaffQuery } from "../services/dutyChartApi";
-import type { DutyDepartmentOption, DutyStaffOption } from "../services/dutyChartApi";
+import type { DutyChartEntry, DutyDepartmentOption, DutyStaffOption } from "../services/dutyChartApi";
 
 export type { DutyDepartmentOption, DutyStaffOption };
+
+export function locationFilterValue(entry: DutyChartEntry) {
+  return String(entry.sewaLocationId ?? "unassigned");
+}
 
 export const dutyStatusMap = new Map<string, string>([
   ["assigned", "bg-teal-100/30 text-teal-900 dark:text-teal-200 border-teal-200"],

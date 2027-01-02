@@ -8,7 +8,7 @@ import {
   SNM_NAV_PATIENT_REGISTRATION_LINK,
   SNM_NAV_REGISTER_LINK,
 } from "@shared/constants";
-import React, { lazy } from "react";
+import { lazy } from "react";
 import { Route } from "react-router-dom";
 import AuthRedirect from "./AuthRedirect";
 import { withPageErrorBoundary } from "@shared/error";

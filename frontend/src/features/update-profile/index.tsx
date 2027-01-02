@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { STEPS } from "@shared/config/common";
 import { useUpdateProfileForm } from "./hooks/useUpdateProfileForm";
@@ -13,22 +13,25 @@ import {
   useGetUserDetailsQueryQuery,        //  use this
 } from "./services";
 import toast from "react-hot-toast";
-import { useNavigate, useLocation } from "react-router-dom";
-import { FormValues } from "@shared/types/CommonType";
+import { useNavigate, useLocation, useMatch } from "react-router-dom";
+import { Header } from "@admin/components/layout/header";
+import type { FormValues } from "@shared/types/CommonType";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import { useSelector } from "react-redux";
-import { RootState } from "@app/store";
+import type { RootState } from "@app/store";
 import LoadingSpinner from "@shared/components/LoadingSpinner";
 import { createUpdateProfileFormData } from "@entities/registration";
 import {
   ROUTE_ADMIN_MASTER_SEARCH,
+  ROUTE_ADMIN_BASE,
   ROUTE_MS_ADMIN_DASHBOARD,
 } from "@app/router/routePaths";
 
 const UpdateProfile = () => {
   const [triggerRegisterUser] = useRegisterUserMutation();
   const navigate = useNavigate();
+  const adminLayout = useMatch(ROUTE_ADMIN_BASE + "/*");
   const [disabled, setDisabled] = useState(false);
   const { userType, userDetails: authUserDetails } = useSelector(
     (state: RootState) => state.auth
@@ -129,8 +132,9 @@ const UpdateProfile = () => {
   };
 
   return (
-    <div className="bg-gray-50 min-h-screen flex flex-col items-center font-sans pt-[120px] md:pt-[90px] lg:pt-[100px]">
-      <div className="max-w-6xl w-full p-8">
+    <div className={`bg-gray-50 min-h-screen flex flex-col items-center font-sans ${adminLayout ? "" : "pt-24"}`}>
+      {adminLayout && <Header className="w-full">Administrator Portal</Header>}
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Stepper
           steps={STEPS}
           currentStep={currentStep}
@@ -150,7 +154,7 @@ const UpdateProfile = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white rounded-2xl shadow-xl border-2 border-gray-200 p-10"
+          className="@container/form rounded-2xl border-2 border-gray-200 bg-white p-4 shadow-xl sm:p-6"
         >
           {currentStep === 1 && (
             <PersonalDetailsStep
@@ -161,7 +165,6 @@ const UpdateProfile = () => {
               nextStep={nextStep}
               reset={() => resetStep(1)}
               existingProfilePic={existingProfilePic}
-              checkDuplicates={false}
             />
           )}
 
@@ -179,6 +182,7 @@ const UpdateProfile = () => {
 
           {currentStep === 3 && (
             <LoginDetailsStep
+              editing
               form={form}
               disabled={disabled}
               setDisabled={setDisabled}

@@ -1,20 +1,23 @@
+const { randomBytes } = require('node:crypto');
+const resetProof = require('./resetProof');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { issueSession } = require('./session');
 const { promisePool } = require('../config/database');
-const jwtConfig = require('../config/jwt');
 const logger = require('../utils/logger');
+
+// Use the same password check for an unknown login identifier.
+const dummyPasswordHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 12);
 
 exports.login = async ({ role, email, mobileNo, password }) => {
   const loginIdentifier = email || mobileNo;
 
-  if (!loginIdentifier || !password) {
+  if (typeof loginIdentifier !== 'string' || !loginIdentifier.trim() || typeof password !== 'string' || !password) {
     logger.warn('Login attempt with missing credentials');
-    throw new Error('Please enter your email/mobile number and password.');
+    throw Object.assign(new Error('Please enter your email/mobile number and password.'), { status: 400 });
   }
 
   const selectedRole = role?.toLowerCase() === 'admin' ? 'admin' : 'ms';
   const loginId = String(loginIdentifier).trim();
-  const isEmail = loginId.includes('@');
 
   // Call SP (NO role filtering)
   const [spResult] = await promisePool.execute(
@@ -24,57 +27,14 @@ exports.login = async ({ role, email, mobileNo, password }) => {
 
   const rows = spResult[0] || [];
 
-  // User not found
-  if (!rows.length) {
-    logger.warn('Login failed - user not found', { loginId, isEmail });
-    throw new Error(
-      isEmail
-        ? 'This email address is not registered.'
-        : 'This mobile number is not registered.'
-    );
-  }
-
   const user = rows[0];
-
-  // Password check
-  const isValid = await bcrypt.compare(password, user.password);
-  if (!isValid) {
-    logger.warn('Login failed - incorrect password', { loginId, userId: user.reg_id });
-    throw new Error('Incorrect password. Please try again.');
+  const passwordMatches = await bcrypt.compare(password, user?.password || dummyPasswordHash);
+  if (!user || !passwordMatches ||
+      Number(user.is_deleted) !== 0 || Number(user.is_approved) !== 1 || user.user_type !== selectedRole) {
+    throw Object.assign(new Error('Invalid login credentials.'), { status: 401 });
   }
 
-  // Status checks
-  if (user.is_deleted === 1) {
-    throw new Error('Your account has been deactivated. Please contact the administrator.');
-  }
-
-  if (user.is_approved !== 1) {
-    throw new Error('Your account is not approved yet. Please wait for administrator approval.');
-  }
-
-  // ROLE MISMATCH — CORRECT & CLEAR
-  if (user.user_type !== selectedRole) {
-    if (user.user_type === 'admin') {
-      throw new Error(
-        'You are an Admin. Please login using the Admin option.'
-      );
-    } else {
-      throw new Error(
-        'You are a Medical Staff member. Please login using the Medical Staff option.'
-      );
-    }
-  }
-
-  // 🎟 JWT
-  const token = jwt.sign(
-    {
-      userId: user.reg_id,
-      userType: user.user_type,
-      loginId: user.login_id
-    },
-    jwtConfig.secret || process.env.JWT_SECRET,
-    { expiresIn: jwtConfig.expiresIn }
-  );
+  const token = issueSession(user);
 
   // Ensure profile picture path is properly formatted
   let profileImagePath = null;
@@ -94,7 +54,6 @@ exports.login = async ({ role, email, mobileNo, password }) => {
   }
 
   logger.logAuth('login_success', user.reg_id, {
-    email: user.email,
     userType: user.user_type,
     role: selectedRole,
   });
@@ -126,7 +85,7 @@ exports.validateForgotPassword = async ({
   hobbies
 }) => {
   if (!email || !mobileNo) {
-    throw new Error('Email and mobile number are required');
+    throw Object.assign(new Error('Email and mobile number are required.'), { status: 400 });
   }
 
   const [spResult] = await promisePool.execute(
@@ -144,73 +103,22 @@ exports.validateForgotPassword = async ({
   const rows = spResult[0] || spResult;
   const result = rows[0];
 
-  if (!result) throw new Error('Unexpected database response');
-
-  if (result.status === 'INVALID EMAIL OR MOBILE NO') {
-    return {
-      success: false,
-      message: 'Invalid email or mobile number.',
-      data: result
-    };
+  const regId = Number(result?.v_reg_id || result?.reg_id);
+  if (result?.status !== 'PASS' || !Number.isSafeInteger(regId) || regId <= 0) {
+    return { success: false, message: 'Unable to verify recovery details.' };
   }
-
-  if (result.status === 'FAIL') {
-    return {
-      success: false,
-      message: `Only ${result.matched_answers} answer(s) matched. Please try again.`,
-      data: result
-    };
-  }
-
-  // PASS case
-  return {
-    success: true,
-    message: 'Validation successful. You may proceed to reset your password.',
-    data: {
-      reg_id: result.v_reg_id || result.reg_id,
-      matched_answers: result.matched_answers,
-      status: result.status
-    }
-  };
+  return { success: true, message: 'Recovery details verified.', data: { resetToken: resetProof.issue(regId) } };
 };
 
-
-/**
- * Step 2: Reset password using reg_id and status (PASS)
- */
-
-exports.resetPassword = async ({ regId, newPassword, confirmPassword, status }) => {
-  if (newPassword !== confirmPassword) {
-    throw new Error('Passwords do not match.');
+exports.resetPassword = async ({ resetToken, newPassword, confirmPassword }) => {
+  if (typeof newPassword !== 'string' || newPassword.length < 6 || Buffer.byteLength(newPassword) > 72 || newPassword !== confirmPassword) {
+    throw Object.assign(new Error('Enter matching passwords between 6 characters and 72 bytes.'), { status: 400 });
   }
-
-  if (status !== 'PASS') {
-    throw new Error('You are not authorized to reset the password.');
-  }
-
-  // Hash new password
-  const hashedPassword = await bcrypt.hash(newPassword, 12);
-
-  // Call SP
-  const [spResult] = await promisePool.execute('CALL sp_update_password(?, ?, ?)', [
-    regId,
-    hashedPassword,
-    status
-  ]);
-
-  // Check response
-  const rows = spResult[0] || spResult;
-  const result = rows?.[0] || {};
-
-  if (result.status === 'INVALID USER') {
-    return {
-      success: false,
-      message: 'Invalid user ID or operation not permitted.'
-    };
-  }
-
-  return {
-    success: true,
-    message: 'Password updated successfully. You can now log in.'
-  };
+  const regId = resetProof.consume(resetToken);
+  if (!regId) throw Object.assign(new Error('Verify your recovery details again.'), { status: 400 });
+  const hash = await bcrypt.hash(newPassword, 12);
+  await promisePool.execute('CALL sp_update_password(?, ?, ?)', [regId, hash, 'PASS']);
+  const [profile] = await promisePool.execute('CALL sp_get_user_profile(?)', [regId]);
+  if (profile?.[0]?.[0]?.password !== hash) throw new Error('Password update could not be confirmed');
+  return { success: true, message: 'Password updated successfully. You can now log in.' };
 };

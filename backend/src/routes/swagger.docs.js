@@ -51,7 +51,7 @@
  *   post:
  *     tags: [Authentication]
  *     summary: Validate forgot password request
- *     description: Validate user identity before allowing password reset. Verifies email, mobile number, and date of birth.
+ *     description: Validate user identity before allowing password reset. Verifies email, mobile number, and recovery answers.
  *     parameters:
  *       - in: body
  *         name: body
@@ -73,9 +73,8 @@
  *             data:
  *               type: object
  *               properties:
- *                 regId:
- *                   type: integer
- *                   example: 1
+ *                 resetToken:
+ *                   type: string
  *       400:
  *         description: Validation failed - user not found or details do not match
  *       500:
@@ -88,7 +87,7 @@
  *   post:
  *     tags: [Authentication]
  *     summary: Reset user password
- *     description: Reset the password for a verified user using their registration ID.
+ *     description: Reset the password for a verified user using a single-use recovery token.
  *     parameters:
  *       - in: body
  *         name: body
@@ -108,7 +107,7 @@
  *               type: string
  *               example: Password reset successfully
  *       400:
- *         description: Invalid request - missing regId or newPassword
+ *         description: Invalid request - invalid recovery token or password
  *       500:
  *         description: Internal server error
  */

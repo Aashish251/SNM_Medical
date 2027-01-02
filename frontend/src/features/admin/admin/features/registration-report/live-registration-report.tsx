@@ -1,23 +1,19 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useReportDefault } from "../reports-common/useReportDefault";
+import { useSamagamReportTitle } from "../reports-common/useSamagamReportTitle";
+import { ReportLayout, ReportToolbar } from "../reports-common/ReportLayout";
+import { downloadSpreadsheet } from "../reports-common/spreadsheet";
+import { useState, useMemo, useEffect } from "react";
 import {
-  Printer,
-  FileSpreadsheet,
   Plus,
   Trash2,
   Calendar,
-  Building2,
 } from "lucide-react";
 import {
   useGetReportMetadataQuery,
 } from "../../services/reportsApi";
 import { useGetMasterRecordsQuery } from "../master/services/masterDataApi";
 import { TableSearchableSelect } from "../reports-common/TableSearchableSelect";
-import { Header } from "@admin/components/layout/header";
-import { Main } from "@admin/components/layout/main";
-import { ProfileDropdown } from "@admin/components/profile-dropdown";
-import { Search } from "@admin/components/search";
-import { ThemeSwitch } from "@admin/components/theme-switch";
-import { Button } from "@admin/components/ui/button";
+import { escapeReportHtml } from "../reports-common/reportExportUtils";
 
 interface RegRow {
   id: string;
@@ -45,7 +41,6 @@ const LS_KEY_REG = "report_registration";
 interface StoredReg {
   createdAt: number;
   data: {
-    title: string;
     d1: string;
     d2: string;
     d3: string;
@@ -55,26 +50,27 @@ interface StoredReg {
 
 const getStoredReg = (): StoredReg | null => {
   try {
-    const raw = localStorage.getItem(LS_KEY_REG);
+    const raw = sessionStorage.getItem(LS_KEY_REG);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.createdAt || !parsed?.data) {
-      localStorage.removeItem(LS_KEY_REG);
+      sessionStorage.removeItem(LS_KEY_REG);
       return null;
     }
     // Auto-delete if older than 24 hours
     if (Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-      localStorage.removeItem(LS_KEY_REG);
+      sessionStorage.removeItem(LS_KEY_REG);
       return null;
     }
     return parsed;
   } catch {
-    localStorage.removeItem(LS_KEY_REG);
+    sessionStorage.removeItem(LS_KEY_REG);
     return null;
   }
 };
 
 export function LiveRegistrationReport() {
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterLocations } = useGetMasterRecordsQuery({
     module: "sewalocation",
     search: "",
@@ -107,18 +103,12 @@ export function LiveRegistrationReport() {
   // Restore persisted inputs from localStorage on load
   const storedReg = useMemo(() => getStoredReg(), []);
 
-  const [title, setTitle] = useState(
-    () => storedReg?.data?.title || "60 Maharashtra Nirankari Sant Samagam"
-  );
-  const [d1, setD1] = useState(
-    () => storedReg?.data?.d1 || availableDates[0]?.date || "2025-01-24"
-  );
-  const [d2, setD2] = useState(
-    () => storedReg?.data?.d2 || availableDates[1]?.date || "2025-01-25"
-  );
-  const [d3, setD3] = useState(
-    () => storedReg?.data?.d3 || availableDates[2]?.date || "2025-01-26"
-  );
+  const [chosenD1, setD1] = useReportDefault(storedReg?.data?.d1, availableDates[0]?.date);
+  const [chosenD2, setD2] = useReportDefault(storedReg?.data?.d2, availableDates[1]?.date);
+  const [chosenD3, setD3] = useReportDefault(storedReg?.data?.d3, availableDates[2]?.date);
+  const d1 = chosenD1 ?? "";
+  const d2 = chosenD2 ?? "";
+  const d3 = chosenD3 ?? "";
 
   const [rows, setRows] = useState<RegRow[]>(
     () => (storedReg?.data?.rows && storedReg.data.rows.length > 0)
@@ -129,7 +119,7 @@ export function LiveRegistrationReport() {
   // Auto-save to localStorage on every change (inputs only, not totals)
   useEffect(() => {
     try {
-      const existingRaw = localStorage.getItem(LS_KEY_REG);
+      const existingRaw = sessionStorage.getItem(LS_KEY_REG);
       let createdAt = Date.now();
       if (existingRaw) {
         try {
@@ -139,30 +129,30 @@ export function LiveRegistrationReport() {
           }
         } catch {}
       }
-      localStorage.setItem(
+      sessionStorage.setItem(
         LS_KEY_REG,
         JSON.stringify({
           createdAt,
-          data: { title, d1, d2, d3, rows },
+          data: { d1: chosenD1, d2: chosenD2, d3: chosenD3, rows },
         })
       );
     } catch (e) {
       console.error("Failed to save registration report to localStorage", e);
     }
-  }, [title, d1, d2, d3, rows]);
+  }, [chosenD1, chosenD2, chosenD3, rows]);
 
   // Auto-delete saved data after 24 hours (checked once a minute)
   useEffect(() => {
     const checkExpiry = () => {
-      const raw = localStorage.getItem(LS_KEY_REG);
+      const raw = sessionStorage.getItem(LS_KEY_REG);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (parsed?.createdAt && Date.now() - parsed.createdAt >= 24 * 60 * 60 * 1000) {
-            localStorage.removeItem(LS_KEY_REG);
+            sessionStorage.removeItem(LS_KEY_REG);
           }
         } catch {
-          localStorage.removeItem(LS_KEY_REG);
+          sessionStorage.removeItem(LS_KEY_REG);
         }
       }
     };
@@ -243,23 +233,22 @@ export function LiveRegistrationReport() {
     const date3Formatted = formatDate(d3);
 
     let html = `
-      <h2 style="text-align:center; font-weight:bold; font-family:Arial, sans-serif; font-size:18px;">${title}</h2>
       <table border="1" style="border-collapse:collapse; width:100%; font-family:Arial, sans-serif; text-align:center; margin-top:15px;">
         <tr style="background:#f2f2f2; font-weight:bold;">
           <th style="padding:8px; border:1px solid #000; text-align:left;">Sewa Location</th>
-          <th style="padding:8px; border:1px solid #000;">${date1Formatted}</th>
-          <th style="padding:8px; border:1px solid #000;">${date2Formatted}</th>
-          <th style="padding:8px; border:1px solid #000;">${date3Formatted}</th>
+          <th style="padding:8px; border:1px solid #000;">${escapeReportHtml(date1Formatted)}</th>
+          <th style="padding:8px; border:1px solid #000;">${escapeReportHtml(date2Formatted)}</th>
+          <th style="padding:8px; border:1px solid #000;">${escapeReportHtml(date3Formatted)}</th>
         </tr>
     `;
 
     rows.forEach((r) => {
       html += `
         <tr>
-          <td style="padding:8px; border:1px solid #000; text-align:left;">${r.department}</td>
-          <td style="padding:8px; border:1px solid #000;">${r.v1}</td>
-          <td style="padding:8px; border:1px solid #000;">${r.v2}</td>
-          <td style="padding:8px; border:1px solid #000;">${r.v3}</td>
+          <td style="padding:8px; border:1px solid #000; text-align:left;">${escapeReportHtml(r.department)}</td>
+          <td style="padding:8px; border:1px solid #000;">${escapeReportHtml(r.v1)}</td>
+          <td style="padding:8px; border:1px solid #000;">${escapeReportHtml(r.v2)}</td>
+          <td style="padding:8px; border:1px solid #000;">${escapeReportHtml(r.v3)}</td>
         </tr>
       `;
     });
@@ -286,7 +275,7 @@ export function LiveRegistrationReport() {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Registration Report</title>
+        <title>${escapeReportHtml(title)}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 20px; }
           h2 { text-align: center; font-weight: bold; }
@@ -296,6 +285,7 @@ export function LiveRegistrationReport() {
         </style>
       </head>
       <body>
+        ${title ? "<h2>" + escapeReportHtml(title) + "</h2>" : ""}
         ${generateCleanReportHTML()}
       </body>
       </html>
@@ -309,52 +299,10 @@ export function LiveRegistrationReport() {
     }
   };
 
-  // Export Excel matching RegistrationReport.html
-  const exportExcel = () => {
-    const html = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-      <head>
-        <meta charset="UTF-8">
-        <style>
-          table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; }
-          th, td { border: 1px solid black; padding: 8px; text-align: center; font-size: 12px; }
-          th { font-weight: bold; background: #f2f2f2; }
-          h2 { text-align: center; }
-        </style>
-      </head>
-      <body>
-        ${generateCleanReportHTML()}
-      </body>
-      </html>
-    `;
-
-    const blob = new Blob([html], { type: "application/vnd.ms-excel" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "Dispensary_Report.xls";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
+  const exportExcel = () => downloadSpreadsheet("Registration_Report", generateCleanReportHTML(), title);
 
   return (
-    <>
-      <Header fixed>
-        <Search className="me-auto" />
-        <ThemeSwitch />
-        <ProfileDropdown />
-      </Header>
-
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
-        {/* Page heading */}
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Patient Registration Report</h2>
-            <p className="text-muted-foreground">
-              Sewa location–wise patient registration data with date-wise columns.
-            </p>
-          </div>
-        </div>
-
+    <ReportLayout>
       <style>{`
         @media print {
           .reg-print-hide {
@@ -391,46 +339,17 @@ export function LiveRegistrationReport() {
         }
       `}</style>
 
-      {/* Top Controls Bar: Title & Buttons */}
-      <div className="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-muted/50 p-3 sm:p-4 rounded-lg border border-border reg-print-hide">
-          {/* Title Input */}
-          <div className="flex items-center gap-2 flex-1 min-w-[280px]">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap flex items-center gap-1.5">
-              <Building2 className="size-4 text-primary shrink-0" />
-              Title:
-            </label>
-            <input
-              type="text"
-              className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Enter Report Title"
-            />
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs"
-              onClick={printReport}
-            >
-              <Printer className="size-3.5" />
-              Print
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={exportExcel}
-            >
-              <FileSpreadsheet className="size-3.5" />
-              Export Excel
-            </Button>
-          </div>
-        </div>
+      <ReportToolbar
+        reportName="Registration"
+        title={title}
+        notice={notice}
+        description="Registration counts by Sewa location and date."
+        ready={reportReady}
+        onPrint={printReport}
+        onExport={exportExcel}
+        printLabel="Print"
+        exportLabel="Export Excel"
+      />
 
         {/* Full-Width Responsive Table */}
         <div className="w-full overflow-x-auto rounded-lg border border-border shadow-sm">
@@ -595,7 +514,6 @@ export function LiveRegistrationReport() {
             </tfoot>
           </table>
         </div>
-      </Main>
-    </>
+    </ReportLayout>
   );
 }

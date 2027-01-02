@@ -17,7 +17,7 @@ const ACTIVITY_KEY = "snm-last-activity";
 const EVENT_KEY = "snm-session-event";
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
-type SessionEvent = { type: "activity" | "token" | "logout" | "expired"; at: number; token?: string };
+type SessionEvent = { type: "activity" | "logout" | "expired"; at: number; sessionId?: string };
 
 function isAuthenticationPage(pathname: string) {
   return /^\/(login|register|signup)(\/|$)/i.test(pathname);
@@ -27,11 +27,17 @@ export default function IdleSessionManager() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { isSignedIn, token } = useAppSelector((state) => state.auth);
+  const { isSignedIn, token, sessionId } = useAppSelector((state) => state.auth);
+  const currentSession = useRef(sessionId);
+  currentSession.current = sessionId;
   const [lastActivity, setLastActivity] = useState(() => {
-    const saved = Number(localStorage.getItem(ACTIVITY_KEY));
+    const saved = Number(sessionStorage.getItem(ACTIVITY_KEY));
     return Number.isFinite(saved) && saved > 0 ? saved : Date.now();
   });
+  const latestToken = useRef(token);
+  const latestActivity = useRef(lastActivity);
+  latestToken.current = token;
+  latestActivity.current = lastActivity;
   const [now, setNow] = useState(Date.now());
   const lastBroadcast = useRef(0);
   const lastHeartbeat = useRef(0);
@@ -42,6 +48,7 @@ export default function IdleSessionManager() {
   const warningOpen = enabled && remaining > 0 && remaining <= WARNING_MS;
 
   const publish = useCallback((event: SessionEvent) => {
+    event = { ...event, sessionId };
     try {
       localStorage.setItem(EVENT_KEY, JSON.stringify(event));
     } catch {
@@ -52,12 +59,12 @@ export default function IdleSessionManager() {
       channel.postMessage(event);
       channel.close();
     }
-  }, []);
+  }, [sessionId]);
 
   const setActivity = useCallback((at: number, sync = false) => {
     setLastActivity(at);
     expired.current = false;
-    try { localStorage.setItem(ACTIVITY_KEY, String(at)); } catch { /* optional cross-tab storage */ }
+    try { sessionStorage.setItem(ACTIVITY_KEY, String(at)); } catch { /* optional cross-tab storage */ }
     if (sync) publish({ type: "activity", at });
   }, [publish]);
 
@@ -74,8 +81,8 @@ export default function IdleSessionManager() {
     if (!enabled) return;
     const onActivity = () => {
       const at = Date.now();
-      setActivity(at);
       if (at - lastBroadcast.current >= 1000) {
+        setActivity(at);
         lastBroadcast.current = at;
         publish({ type: "activity", at });
       }
@@ -88,8 +95,8 @@ export default function IdleSessionManager() {
   useEffect(() => {
     if (!enabled) return;
     const receive = (event: SessionEvent) => {
+      if (!sessionId || event.sessionId !== sessionId) return;
       if (event.type === "activity") setActivity(event.at);
-      if (event.type === "token" && event.token) dispatch(refreshToken(event.token));
       if (event.type === "logout" || event.type === "expired") {
         dispatch(signOut());
         if (event.type === "expired") navigate("/login?reason=timeout", { replace: true });
@@ -97,10 +104,6 @@ export default function IdleSessionManager() {
       }
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === ACTIVITY_KEY && event.newValue) {
-        const at = Number(event.newValue);
-        if (Number.isFinite(at)) setActivity(at);
-      }
       if (event.key === EVENT_KEY && event.newValue) {
         try { receive(JSON.parse(event.newValue) as SessionEvent); } catch { /* ignore malformed cross-tab data */ }
       }
@@ -112,11 +115,11 @@ export default function IdleSessionManager() {
       channel?.close();
       window.removeEventListener("storage", onStorage);
     };
-  }, [dispatch, enabled, navigate, setActivity]);
+  }, [dispatch, enabled, navigate, setActivity, sessionId]);
 
   useEffect(() => {
     if (!enabled) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [enabled]);
 
@@ -129,16 +132,18 @@ export default function IdleSessionManager() {
   }, [dispatch, enabled, navigate, publish, remaining]);
 
   useEffect(() => {
-    if (!enabled || !token) return;
+    if (!enabled) return;
     const heartbeat = window.setInterval(async () => {
       const currentTime = Date.now();
-      if (currentTime - lastActivity >= 4 * 60 * 1000 || currentTime - lastHeartbeat.current < 4 * 60 * 1000) return;
+      const token = latestToken.current;
+      if (!token || currentTime - latestActivity.current >= 4 * 60 * 1000 || currentTime - lastHeartbeat.current < 4 * 60 * 1000) return;
       lastHeartbeat.current = currentTime;
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session/refresh`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (currentSession.current !== sessionId) return;
         if (response.status === 401) {
           dispatch(signOut());
           publish({ type: "expired", at: Date.now() });
@@ -148,14 +153,13 @@ export default function IdleSessionManager() {
         const refreshedToken = response.headers.get("X-Session-Token");
         if (response.ok && refreshedToken) {
           dispatch(refreshToken(refreshedToken));
-          publish({ type: "token", at: Date.now(), token: refreshedToken });
         }
       } catch {
         // Existing API requests also slide the session; a transient heartbeat failure is harmless.
       }
     }, 60 * 1000);
     return () => window.clearInterval(heartbeat);
-  }, [dispatch, enabled, lastActivity, navigate, publish, token]);
+  }, [dispatch, enabled, navigate, publish, sessionId]);
 
   const staySignedIn = async () => {
     const at = Date.now();
@@ -166,6 +170,7 @@ export default function IdleSessionManager() {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (currentSession.current !== sessionId) return;
       if (response.status === 401) {
         dispatch(signOut());
         publish({ type: "expired", at: Date.now() });
@@ -175,7 +180,6 @@ export default function IdleSessionManager() {
       const refreshedToken = response.headers.get("X-Session-Token");
       if (response.ok && refreshedToken) {
         dispatch(refreshToken(refreshedToken));
-        publish({ type: "token", at: Date.now(), token: refreshedToken });
       }
     } catch {
       // Local activity timer still resets if the server is temporarily unreachable.

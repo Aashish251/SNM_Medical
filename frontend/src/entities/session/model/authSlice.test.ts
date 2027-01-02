@@ -34,9 +34,16 @@ describe("authSlice", () => {
 
     const signedOut = authReducer(signedIn, signOut());
 
+    expect(signedIn.sessionId).toBeTruthy();
+    expect(signedOut.sessionId).toBeUndefined();
     expect(signedOut.isSignedIn).toBe(false);
     expect(signedOut.token).toBeUndefined();
     expect(signedOut.userType).toBeUndefined();
     expect(signedOut.userDetails).toBeNull();
   });
+});
+
+it("gives successive logins different session identifiers", () => {
+  const payload = { token: "fixture", isSignedIn: true };
+  expect(signIn(payload).meta.sessionId).not.toBe(signIn(payload).meta.sessionId);
 });

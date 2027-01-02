@@ -96,7 +96,7 @@ export const trimFormValues = <T extends Record<string, any>>(values: T): T => {
   const result: any = Array.isArray(values) ? [] : {};
   for (const [key, val] of Object.entries(values)) {
     if (typeof val === "string") {
-      result[key] = sanitizeWhitespace(val);
+      result[key] = ["password", "confirmPassword", "newPassword", "currentPassword"].includes(key) ? val : sanitizeWhitespace(val);
     } else if (
       val &&
       typeof val === "object" &&
@@ -193,6 +193,16 @@ export const validationRules = {
         return `${field} cannot contain only spaces`;
       }
       return true;
+    },
+  }),
+
+  requiredId: (label: string): ValidationRule => ({
+    required: `${label} is required`,
+    validate: (value: unknown) => {
+      if (typeof value === "string" && isWhitespaceOnly(value)) return `${label} cannot contain only spaces`;
+      return ((typeof value === "string" || typeof value === "number") &&
+        /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value)))
+        || `Select a valid option for ${label}`;
     },
   }),
 
@@ -408,21 +418,21 @@ export const validationRules = {
     },
   } as ValidationRule,
 
-  /** Optional experience value from 0 to 50 with up to one decimal place. */
+  /** Optional experience value from 0 to 60 with up to two decimal places. */
   experienceYears: (field = "Experience"): ValidationRule => ({
     validate: (value: unknown) => {
       if (value === undefined || value === null || value === "") return true;
-      const str = String(value);
-      const parsed = Number(str);
-      return (Number.isFinite(parsed) && parsed >= 0 && parsed <= 50 && /^\d{1,2}(?:\.\d)?$/.test(str))
-        || `Enter ${field.toLowerCase()} between 0 and 50 years, with up to one decimal place`;
+      const str = typeof value === "number" || typeof value === "string" ? String(value).trim() : "";
+      if (typeof value === "string" && !str) return true;
+      return (/^\d{1,2}(?:\.\d{1,2})?$/.test(str) && Number(str) <= 60)
+        || `Enter ${field.toLowerCase()} between 0 and 60 years, with up to two decimal places`;
     },
   }),
 
   /**
    * Password rule. Rejects empty and whitespace-only passwords.
    */
-  password: (options?: { minLength?: number; maxLength?: number; message?: string }): ValidationRule => {
+  password: (options?: { minLength?: number; maxLength?: number; message?: string; excludeOuterSpaces?: boolean }): ValidationRule => {
     const minLen = options?.minLength ?? 6;
     const maxLen = options?.maxLength ?? 16;
     const requiredMsg = options?.message || "Password is required";
@@ -440,6 +450,9 @@ export const validationRules = {
         if (!value) return requiredMsg;
         if (typeof value === "string" && isWhitespaceOnly(value)) {
           return "Password cannot contain only spaces";
+        }
+        if (options?.excludeOuterSpaces && typeof value === "string" && value.trim().length < minLen) {
+          return `Password must be at least ${minLen} characters excluding surrounding spaces`;
         }
         return true;
       },
@@ -526,9 +539,9 @@ export const validationRules = {
     fieldLabel: string,
     fieldName: string,
     setValue?: (name: any, value: any, options?: any) => void,
-    options?: { onBlur?: (e: any) => void; onChange?: (e: any) => void }
+    options?: { optional?: boolean; onBlur?: (e: any) => void; onChange?: (e: any) => void }
   ): ValidationRule => ({
-    required: `${fieldLabel} is required`,
+    required: options?.optional ? false : `${fieldLabel} is required`,
     minLength: {
       value: 2,
       message: `${fieldLabel} must be at least 2 characters`,
@@ -539,7 +552,7 @@ export const validationRules = {
     },
     validate: (value: unknown) => {
       if (value === undefined || value === null || value === "") {
-        return `${fieldLabel} is required`;
+        return options?.optional || `${fieldLabel} is required`;
       }
       const str = String(value);
       if (isWhitespaceOnly(str)) {
@@ -668,7 +681,7 @@ export const createFileValidation = ({
 
       if (file && file.size > maxSizeBytes) {
         const currentMB = (file.size / 1024 / 1024).toFixed(2);
-        return `File size must be under ${maxSizeMB}MB (current size: ${currentMB}MB)`;
+        return `File size must be ${maxSizeMB} MB or smaller (current size: ${currentMB}MB)`;
       }
       return true;
     },

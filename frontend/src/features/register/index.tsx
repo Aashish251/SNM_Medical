@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { STEPS, requiredFields } from "@shared/config/common";
 import { useRegistrationForm } from "./hooks/useRegistrationForm";
@@ -11,7 +11,7 @@ import {
 import { useRegisterUserMutation } from "./services";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { normalizeApiError } from "@shared/api/errors";
 import { reportError } from "@shared/lib/monitoring";
 import LoadingSpinner from "@shared/components/LoadingSpinner";
@@ -32,14 +32,25 @@ const Register = () => {
     resetStep,
     dropdownOption,
     dropdownLoading,
+    dropdownError,
+    retryDropdowns,
     cities,
     citiesLoading,
     form,
   } = useRegistrationForm();
 
   // Show loading spinner until dropdown data is loaded
-  if (dropdownLoading || !dropdownOption) {
+  if (dropdownLoading) {
     return <LoadingSpinner />;
+  }
+
+  if (!dropdownOption || dropdownError) {
+    return (
+      <div className="mx-auto max-w-lg pt-32 text-center" role="alert">
+        <p>Unable to load the registration options.</p>
+        <button type="button" className="underline" onClick={() => void retryDropdowns()}>Retry</button>
+      </div>
+    );
   }
 
   const { handleSubmit } = form;
@@ -72,7 +83,7 @@ const Register = () => {
       const formData = createRegistrationFormData(trimmedData);
 
       await triggerRegisterUser(formData).unwrap();
-      toast.success("Registered successfully!");
+      toast.success("Request received. If you already have an account, sign in or reset your password.");
       setDisabled(false);
       navigate("/login"); // redirect on success
     } catch (error) {
@@ -85,7 +96,7 @@ const Register = () => {
   return (
     <div className="bg-gray-50 min-h-screen flex flex-col items-center font-sans pt-[120px] md:pt-[90px] lg:pt-[100px]">
       <ApiErrorDialog message={submitError} onClose={() => setSubmitError("")} />
-      <div className="max-w-6xl w-full p-8">
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Stepper
           steps={STEPS}
           currentStep={currentStep}
@@ -101,11 +112,15 @@ const Register = () => {
         </div>
 
         <motion.form
-          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (currentStep === 3 && !disabled) void handleSubmit(onSubmit)(event);
+          }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white rounded-2xl shadow-xl border-2 border-gray-200 p-10"
+          className="@container/form rounded-2xl border-2 border-gray-200 bg-white p-4 shadow-xl sm:p-6"
         >
           {currentStep === 1 && (
             <PersonalDetailsStep

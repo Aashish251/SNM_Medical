@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { ProfessionalDetailsStep } from "./ProfessionalDetailsStep";
-import { FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import { toast } from "@shared/lib/toast";
 
 import { TooltipProvider } from "@shared/components/ui/tooltip";
@@ -94,6 +94,28 @@ describe("ProfessionalDetailsStep required field validation", () => {
     vi.clearAllMocks();
   });
 
+  it("keeps both decimal places when entering experience", () => {
+    render(<TestWrapper nextStep={vi.fn().mockResolvedValue(true)} />);
+    const input = screen.getByLabelText<HTMLInputElement>("Total Experience (Years)");
+    fireEvent.change(input, { target: { value: "59.99" } });
+    expect(input.value).toBe("59.99");
+  });
+
+  it("shows saved string IDs as labels and clears only the selected field", () => {
+    render(
+      <TestWrapper
+        nextStep={vi.fn()}
+        initialValues={{ qualificationId: "1", departmentId: "10" }}
+      />
+    );
+
+    expect(screen.getByText("MBBS")).toBeDefined();
+    expect(screen.getByText("Cardiology")).toBeDefined();
+    fireEvent.click(screen.getAllByRole("button", { name: "clear selection" })[0]);
+    expect(screen.getByText("Select qualification")).toBeDefined();
+    expect(screen.getByText("Cardiology")).toBeDefined();
+  });
+
   it("renders all four required fields with required indicators", () => {
     const nextStep = vi.fn().mockResolvedValue(true);
     render(<TestWrapper nextStep={nextStep} />);
@@ -120,6 +142,7 @@ describe("ProfessionalDetailsStep required field validation", () => {
       expect(screen.getByText("Preferred Shift Time is required")).toBeDefined();
     });
 
+    expect(document.activeElement).toBe(document.getElementById("qualificationId"));
     expect(toast.error).toHaveBeenCalledWith(
       "Please fill all required fields correctly before proceeding."
     );
@@ -179,13 +202,12 @@ describe("ProfessionalDetailsStep required field validation", () => {
 
   it("does not skip validation if a synthetic event is accidentally passed to nextStep", async () => {
     // Simulating calling nextStep directly with a MouseEvent-like object
-    let capturedNextStep: any;
     const TestHookWrapper = () => {
       const form = useForm<FormValues>({
         defaultValues,
       });
 
-      const handleDirectEventCall = async (skipValidation?: boolean): Promise<boolean> => {
+      const handleDirectEventCall = async (): Promise<boolean> => {
         // Direct event call simulation
         const valid = await form.trigger([
           "qualificationId",
@@ -199,7 +221,6 @@ describe("ProfessionalDetailsStep required field validation", () => {
         }
         return true;
       };
-      capturedNextStep = handleDirectEventCall;
 
       return (
         <TooltipProvider>

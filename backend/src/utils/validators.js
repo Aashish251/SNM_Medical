@@ -14,9 +14,8 @@ const normalizeText = (value) => {
 
 const normalizePhone = (value) => {
   if (typeof value !== 'string') return '';
-  let phone = value.trim().replace(/[\s\-]/g, '');
-  phone = phone.replace(/^(\+91|91|0)/, '');
-  return phone;
+  const phone = value.trim().replace(/[\s\-]/g, '');
+  return phone.replace(/^(?:\+?91|0)(?=\d{10}$)/, '');
 };
 
 const normalizeEmail = (value) => {
@@ -52,7 +51,7 @@ const validators = {
   },
 
   password: (password) =>
-    Boolean(password && String(password).trim().length >= 6 && String(password).trim().length <= 16),
+    Boolean(password && String(password).trim().length >= 6 && String(password).length <= 16),
 
   name: (name) => {
     const normalized = normalizeText(name);
@@ -61,10 +60,9 @@ const validators = {
 
   experience: (value) => {
     if (value === undefined || value === null || value === '') return true;
+    if (typeof value !== 'string' && typeof value !== 'number') return false;
     const text = String(value).trim();
-    if (!text) return true;
-    const num = Number(text);
-    return !isNaN(num) && num >= 0 && num <= 60 && PATTERNS.experience.test(text);
+    return !text || (PATTERNS.experience.test(text) && Number(text) <= 60);
   },
 
   /** Required security question answer: 2-100 chars, only alphabets and spaces. */

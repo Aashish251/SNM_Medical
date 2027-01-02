@@ -1,5 +1,5 @@
 import { baseApi } from "@shared/api/baseApi";
-import {
+import type {
   CitiesByStateRequest,
   CitiesByStateResponse,
   RegistrationDropdownResponse,
@@ -37,5 +37,6 @@ export const CommonApi = baseApi.injectEndpoints({
 //  Export auto-generated hooks
 export const {
   useGetRegistrationDropdownDataQuery,
+  useGetCitiesByStateQuery,
   useLazyGetCitiesByStateQuery,
 } = CommonApi;

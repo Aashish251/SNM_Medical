@@ -105,7 +105,7 @@ export default function PatientRegistration() {
         email: values.email,
         address: values.address,
         guardianName: values.fatherOrSpouseName,
-        age: Number(values.age) || 0,
+        age: Number(values.age),
         gender: values.gender
           ? values.gender.charAt(0).toUpperCase() + values.gender.slice(1)
           : "",
@@ -175,6 +175,7 @@ export default function PatientRegistration() {
                 placeholder="Enter 10-digit mobile number"
                 error={errors.mobileNumber ?? null}
                 type="tel"
+                required
               />
 
               {/* Email */}
@@ -204,7 +205,7 @@ export default function PatientRegistration() {
                 <Label className="text-sm font-medium text-gray-700">
                   Gender <RequiredMark />
                 </Label>
-                <div className="flex items-center gap-6 pt-1.5 h-10">
+                <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2 pt-1.5">
                   {genderOptions.map((opt) => (
                     <label
                       key={opt.id}
@@ -244,10 +245,12 @@ export default function PatientRegistration() {
                 label="Age"
                 register={register("age", {
                   ...validationRules.age,
+                  ...validationRules.required("Age"),
                 })}
                 placeholder="Enter age"
                 error={errors.age ?? null}
                 type="number"
+                required
               />
             </div>
 
@@ -266,10 +269,11 @@ export default function PatientRegistration() {
 
               <TextareaField
                 label="Disease / Symptoms"
-                register={register("diseaseSymptoms")}
+                register={register("diseaseSymptoms", validationRules.required("Disease / Symptoms"))}
                 placeholder="Describe disease or symptoms"
                 error={errors.diseaseSymptoms ?? null}
                 rows={4}
+                required
               />
             </div>
 

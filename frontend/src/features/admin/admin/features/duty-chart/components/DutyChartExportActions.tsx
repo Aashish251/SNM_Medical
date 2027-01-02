@@ -5,81 +5,36 @@ import { Button } from "@admin/components/ui/button";
 import {
   escapeReportHtml,
   exportHtmlToExcel,
-  printReportHtml,
+  printHtmlDocument,
 } from "@admin/features/reports-common/reportExportUtils";
 import type { DutyChartEntry } from "../services/dutyChartApi";
+import { dutyChartPrintDocument } from "../dutyChartPrint";
 
 interface DutyChartExportActionsProps {
   table: Table<DutyChartEntry>;
-  entries: DutyChartEntry[];
 }
 
 export function DutyChartExportActions({
   table,
-  entries,
 }: DutyChartExportActionsProps) {
-  const getSelectedOrAllItems = (): DutyChartEntry[] => {
-    const selectedRows = table.getSelectedRowModel().rows;
-    if (selectedRows.length > 0) {
-      return selectedRows.map((r) => r.original);
-    }
-    const filteredRows = table.getFilteredRowModel().rows;
-    if (filteredRows.length > 0) {
-      return filteredRows.map((r) => r.original);
-    }
-    return entries;
+  const getSelectedOrFilteredItems = () => {
+    const selected = table.getFilteredSelectedRowModel().rows;
+    const rows = selected.length ? selected : table.getFilteredRowModel().rows;
+    return rows.map((row) => row.original);
   };
 
   const handlePrint = () => {
-    const items = getSelectedOrAllItems();
+    const items = getSelectedOrFilteredItems();
     if (!items.length) {
       toast.error("No duties available to print");
       return;
     }
 
-    const tableRows = items
-      .map(
-        (item, index) => `
-      <tr>
-        <td style="text-align: center;">${index + 1}</td>
-        <td>${escapeReportHtml(item.name || "—")}</td>
-        <td>${escapeReportHtml(item.department || "—")}</td>
-        <td style="text-align: center;">${escapeReportHtml(item.date || "—")}</td>
-        <td>${escapeReportHtml(item.shift || "—")}</td>
-        <td style="text-align: center;">${escapeReportHtml(item.contact || "—")}</td>
-        <td style="text-align: center; text-transform: capitalize;">${escapeReportHtml(item.status || "assigned")}</td>
-      </tr>`
-      )
-      .join("");
-
-    const content = `
-      <div style="margin-bottom: 14px; font-size: 13px; color: #555; display: flex; justify-content: space-between;">
-        <span>Generated on: ${new Date().toLocaleString()}</span>
-        <span>Total Duty Records: ${items.length}</span>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 50px; text-align: center;">Sr. No.</th>
-            <th style="text-align: left;">Staff Name</th>
-            <th style="text-align: left;">Department</th>
-            <th style="text-align: center;">Date</th>
-            <th style="text-align: left;">Shift</th>
-            <th style="text-align: center;">Contact Number</th>
-            <th style="text-align: center;">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRows}
-        </tbody>
-      </table>
-    `;
-
-    printReportHtml("DUTY CHART LIST", content);
+    printHtmlDocument(dutyChartPrintDocument(items));
   };
 
   const handleExportExcel = () => {
-    const items = getSelectedOrAllItems();
+    const items = getSelectedOrFilteredItems();
     if (!items.length) {
       toast.error("No duties available to export");
       return;
@@ -92,6 +47,7 @@ export function DutyChartExportActions({
         <td>${index + 1}</td>
         <td>${escapeReportHtml(item.name || "")}</td>
         <td>${escapeReportHtml(item.department || "")}</td>
+        <td>${escapeReportHtml(item.sewaLocation)}</td>
         <td>${escapeReportHtml(item.date || "")}</td>
         <td>${escapeReportHtml(item.shift || "")}</td>
         <td>${escapeReportHtml(item.contact || "")}</td>
@@ -107,6 +63,7 @@ export function DutyChartExportActions({
             <th>Sr. No.</th>
             <th>Staff Name</th>
             <th>Department</th>
+            <th>Seva Location</th>
             <th>Date</th>
             <th>Shift</th>
             <th>Contact Number</th>
@@ -120,8 +77,11 @@ export function DutyChartExportActions({
     `;
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportHtmlToExcel(`Duty_Chart_${dateStr}.xls`, "DUTY CHART LIST", content);
-    toast.success("Duty chart exported to Excel successfully");
+    toast.promise(exportHtmlToExcel(`Duty_Chart_${dateStr}.xlsx`, "DUTY CHART LIST", content), {
+      loading: "Preparing duty chart…",
+      success: "Duty chart exported to Excel successfully",
+      error: "Could not export the duty chart. Please try again.",
+    });
   };
 
   return (

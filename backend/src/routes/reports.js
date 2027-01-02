@@ -4,9 +4,10 @@ const logger = require('../utils/logger');
 const reportService = require('../services/reportService');
 const reportBuilderService = require('../services/reportBuilderService');
 const authenticateToken = require('../middlewares/auth');
-const { isAdmin } = require('../middlewares/role');
+const { isAdmin, isStaff } = require('../middlewares/role');
 
 router.get('/builder/:type', authenticateToken, isAdmin, async (req, res) => {
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   try {
     const data = await reportBuilderService.getReportBuilder(req.params.type);
     res.json({ success: true, data });
@@ -16,6 +17,7 @@ router.get('/builder/:type', authenticateToken, isAdmin, async (req, res) => {
 });
 
 router.put('/builder/:type', authenticateToken, isAdmin, async (req, res) => {
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   try {
     const data = await reportBuilderService.saveReportBuilder(req.params.type, req.body);
     res.json({ success: true, message: 'Report saved successfully', data });
@@ -26,7 +28,10 @@ router.put('/builder/:type', authenticateToken, isAdmin, async (req, res) => {
 });
 
 // Report metadata (active dates, departments, locations)
+router.use(authenticateToken, isStaff);
+
 router.get('/metadata',
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   async (req, res) => {
     try {
       const data = await reportService.getReportMetadata();
@@ -49,6 +54,7 @@ router.get('/metadata',
 
 // Daily reports endpoint
 router.get('/daily',
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Reports']
      #swagger.summary = 'Get daily reports'
      #swagger.description = 'Retrieve a single-date department-by-location daily report.'
@@ -58,7 +64,7 @@ router.get('/daily',
        required: true,
        description: 'Report date in YYYY-MM-DD format'
      }
-     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Samagam/report title' }
+     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Legacy parameter. All reports use the published current Samagam title.' }
      #swagger.parameters['departments'] = {
        in: 'query',
        type: 'string',
@@ -98,7 +104,8 @@ router.get('/daily',
 );
 
 // Registration reports endpoint
-router.get('/registration',
+router.get('/registration', (req, res, next) => req.query.includeRecords === 'true' ? isAdmin(req, res, next) : next(),
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Reports']
      #swagger.summary = 'Get registration reports'
      #swagger.description = 'Retrieve location-wise registration counts for up to five report dates.'
@@ -111,7 +118,7 @@ router.get('/registration',
      #swagger.parameters['date1'] = { in: 'query', type: 'string', required: false, description: 'First report date in YYYY-MM-DD format' }
      #swagger.parameters['date2'] = { in: 'query', type: 'string', required: false, description: 'Second report date in YYYY-MM-DD format' }
      #swagger.parameters['date3'] = { in: 'query', type: 'string', required: false, description: 'Third report date in YYYY-MM-DD format' }
-     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Report title' }
+     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Legacy parameter. All reports use the published current Samagam title.' }
      #swagger.parameters['includeEmpty'] = { in: 'query', type: 'boolean', required: false, description: 'Set true to include locations with zero registrations' }
      #swagger.responses[200] = { description: 'Registration reports retrieved successfully' }
      #swagger.responses[400] = { description: 'Invalid report query' }
@@ -140,6 +147,7 @@ router.get('/registration',
 
 // Master reports endpoint
 router.get('/master',
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Reports']
      #swagger.summary = 'Get master reports'
      #swagger.description = 'Retrieve date-wise and location-wise OPD/IPD report data.'
@@ -158,7 +166,7 @@ router.get('/master',
        required: false,
        description: 'Comma-separated location names. Example: Dispensary 1,Langar 1'
      }
-     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Report title' }
+     #swagger.parameters['title'] = { in: 'query', type: 'string', required: false, description: 'Legacy parameter. All reports use the published current Samagam title.' }
      #swagger.parameters['includeEmpty'] = { in: 'query', type: 'boolean', required: false, description: 'Set true to include zero-value rows/cards' }
      #swagger.responses[200] = { description: 'Master reports retrieved successfully' }
      #swagger.responses[400] = { description: 'Invalid report query' }

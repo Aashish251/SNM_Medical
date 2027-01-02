@@ -29,18 +29,18 @@ import {
 } from "@features/update-profile/services";
 import {
   useGetRegistrationDropdownDataQuery,
-  useLazyGetCitiesByStateQuery,
+  useGetCitiesByStateQuery,
 } from "@shared/services/commonApi";
 import { createUpdateProfileFormData } from "@entities/registration";
 import { FileUploadField } from "@shared/components/FormInputs";
-import { openDocumentView } from "@shared/utils/documentHelper";
+import { SavedCertificatePreview } from "./SavedCertificatePreview";
 import { calculateAge } from "@shared/lib/utils";
 import { DUMMY } from "@shared/config/common";
 import { normalizeApiError } from "@shared/api/errors";
 import { ROUTE_ADMIN_PROFILE } from "@admin/constants/routePaths";
 import { validationRules, trimFormValues } from "@shared/lib/formValidation";
 import toast from "react-hot-toast";
-import type { FormValues, CityItem } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 import {
   ArrowLeft,
   Camera,
@@ -61,7 +61,7 @@ import {
 function avatarUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  return `${import.meta.env.VITE_API_BASE_URL}${path}`;
+  return `${import.meta.env.VITE_API_BASE_URL || ""}${path}`;
 }
 
 type ProfileOption = {
@@ -82,8 +82,8 @@ function getOptionId(opt: unknown): string {
   const o = opt as Record<string, unknown>;
   const raw =
     o.id ??
-    o.state_id ??
     o.city_id ??
+    o.state_id ??
     o.department_id ??
     o.qualification_id ??
     o.available_day_id ??
@@ -94,7 +94,7 @@ function getOptionId(opt: unknown): string {
 function resolveOptionId(
   value: unknown,
   label: unknown,
-  options: ProfileOption[],
+  options: object[],
   labelKeys: string[]
 ): string {
   const rawValue =
@@ -117,11 +117,10 @@ function resolveOptionId(
   const normalizedLabel = String(label ?? "").trim().toLowerCase();
   if (normalizedLabel) {
     const matchingLabel = options.find((option) =>
-      labelKeys.some(
-        (key) =>
-          typeof (option as any)[key] === "string" &&
-          ((option as any)[key] as string).trim().toLowerCase() === normalizedLabel
-      )
+      labelKeys.some((key) => {
+        const text = (option as Record<string, unknown>)[key];
+        return typeof text === "string" && text.trim().toLowerCase() === normalizedLabel;
+      })
     );
     if (matchingLabel) return getOptionId(matchingLabel);
   }
@@ -155,6 +154,12 @@ function resolveUserType(value: unknown): "admin" | "ms" {
 /*  FormField wrapper                                                 */
 /* ------------------------------------------------------------------ */
 
+// Ignore the empty change Radix emits while registering native form options.
+// All choices offered in this form have non-empty values.
+function ProfileSelect({ onValueChange, ...props }: React.ComponentProps<typeof Select>) {
+  return <Select {...props} onValueChange={(value) => { if (value) onValueChange?.(value); }} />;
+}
+
 function FormField({
   label,
   required,
@@ -169,10 +174,10 @@ function FormField({
   className?: string;
 }) {
   return (
-    <div className={className}>
-      <Label className="text-[13px] text-muted-foreground mb-1.5">
+    <div className={`min-w-0 ${className ?? ""}`}>
+      <Label className="mb-1.5 gap-1 text-[13px] leading-5 text-foreground/80">
         {label}
-        {required && <span className="text-destructive ml-0.5">*</span>}
+        {required && <span className="text-destructive">*</span>}
       </Label>
       {children}
       {error && <p className="text-xs text-destructive mt-1">{error}</p>}
@@ -184,15 +189,17 @@ function FormField({
 /*  Loading skeleton                                                  */
 /* ------------------------------------------------------------------ */
 
+const editGrid = "grid min-w-0 grid-cols-1 items-start gap-4 @4xl/profile:grid-cols-[248px_minmax(0,1fr)] @4xl/profile:gap-5";
+
 function EditSkeleton() {
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-      <div className="space-y-5">
+    <div className={editGrid}>
+      <Skeleton className="h-64 w-full rounded-xl @4xl/profile:h-80" />
+      <div className="space-y-4 @4xl/profile:space-y-5">
         <Skeleton className="h-[300px] w-full rounded-xl" />
         <Skeleton className="h-[320px] w-full rounded-xl" />
         <Skeleton className="h-[160px] w-full rounded-xl" />
       </div>
-      <Skeleton className="h-[340px] w-full rounded-xl" />
     </div>
   );
 }
@@ -202,19 +209,23 @@ function EditSkeleton() {
 /* ------------------------------------------------------------------ */
 
 export function ProfileEdit() {
-  const navigate = useNavigate();
   const { state } = useLocation();
   const { userDetails } = useAppSelector((state) => state.auth);
   const [searchParams] = useSearchParams();
-  const userIdFromLocation = state?.userId ?? searchParams.get("userId");
+  const userIdFromLocation = searchParams.get("userId") ?? state?.userId;
+  const userId = String(userIdFromLocation ?? userDetails?.id ?? "");
+  return <ProfileEditForm key={userId} userId={userId} />;
+}
+
+function ProfileEditForm({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const { userDetails } = useAppSelector((state) => state.auth);
   const handleBackToProfile = () => {
     navigate(
       ROUTE_ADMIN_PROFILE,
-      userIdFromLocation ? { state: { userId: userIdFromLocation } } : undefined
+      { state: { userId } }
     );
   };
-  const defaultUserId = userDetails?.id;
-  const userId = userIdFromLocation ? String(userIdFromLocation) : defaultUserId;
 
   /* --- APIs -------------------------------------------------------- */
   const {
@@ -225,14 +236,12 @@ export function ProfileEdit() {
     isError: profileError,
   } = useGetUserDetailsQueryQuery(Number(userId), {
     skip: !userId || userId === "0",
-    refetchOnMountOrArgChange: 30,
+    refetchOnMountOrArgChange: true,
   });
 
   const { data: dropdownData, isLoading: dropdownLoading } =
     useGetRegistrationDropdownDataQuery();
 
-  const [triggerGetCities, { isLoading: citiesLoading }] =
-    useLazyGetCitiesByStateQuery();
 
   const [triggerUpdate] = useUpdateUserProfileMutation();
 
@@ -242,8 +251,9 @@ export function ProfileEdit() {
   const states = dropdowns?.states ?? [];
   const availableDays = dropdowns?.availableDays ?? [];
   const shiftTimes = dropdowns?.shiftTimes ?? [];
-  const profileData = profileResponse?.data as
+  const selectedProfile = profileResponse?.data as
     | (FormValues & {
+        joinedDate?: string;
         stateName?: string;
         cityName?: string;
         qualificationName?: string;
@@ -252,15 +262,6 @@ export function ProfileEdit() {
         shiftTime?: string;
       })
     | undefined;
-  // Also accept profile passed through navigation state as an initial hint
-  // (avoids blank flash when RTK cache has expired).
-  const passedProfile = state?.profile as typeof profileData;
-  const selectedProfile =
-    profileData ??
-    (passedProfile && String((passedProfile as any).id ?? userId) === String(userId)
-      ? passedProfile
-      : undefined);
-
   /* --- Initial & reactive form values ------------------------------- */
   const initialFormValues = useMemo<FormValues | undefined>(() => {
     if (!selectedProfile) return undefined;
@@ -294,7 +295,7 @@ export function ProfileEdit() {
       states,
       ["state_name", "name"]
     );
-    const ctId = String(selectedProfile.cityId ?? (selectedProfile as any).city_id ?? "");
+    const ctId = String(selectedProfile.cityId || (selectedProfile as any).city_id || "").replace(/^0$/, "");
     const dayId = resolveOptionId(
       selectedProfile.availableDayId ?? (selectedProfile as any).available_day_id,
       selectedProfile.availableDay ?? (selectedProfile as any).available_day,
@@ -335,29 +336,15 @@ export function ProfileEdit() {
   const form = useForm<FormValues>({
     mode: "onTouched",
     values: initialFormValues,
+    resetOptions: { keepDirtyValues: true },
   });
 
-  const { register, handleSubmit, watch, setValue, reset, formState } = form;
+  const { register, handleSubmit, watch, setValue, formState } = form;
   const { errors, isSubmitting } = formState;
 
-  const [cities, setCities] = useState<CityItem[]>([]);
-  const [existingProfilePic, setExistingProfilePic] = useState<string | undefined>();
-  const [existingCertificate, setExistingCertificate] = useState<string | undefined>();
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
   const [saveMessage, setSaveMessage] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync files / certificate when profile arrives
-  useEffect(() => {
-    if (!selectedProfile) return;
-
-    setExistingProfilePic(selectedProfile.profileImage ?? undefined);
-    setExistingCertificate(
-      typeof selectedProfile.certificate === "string"
-        ? selectedProfile.certificate
-        : undefined
-    );
-  }, [selectedProfile]);
 
   /* --- Dropdown label helpers (for SelectValue display) ------------- */
   const getTitleLabel = (val?: string) =>
@@ -420,38 +407,15 @@ export function ProfileEdit() {
     if (birthdate) setValue("age", calculateAge(birthdate));
   }, [birthdate, setValue]);
 
-  // Fetch cities when state changes
   const stateId = watch("stateId");
+  const cityQuery = useGetCitiesByStateQuery({ stateId: Number(stateId) }, { skip: !Number(stateId) });
+  const cities = cityQuery.currentData?.data?.cities ?? [];
+  const citiesLoading = cityQuery.isFetching;
   useEffect(() => {
-    const fetchCities = async (id: number) => {
-      try {
-        const result = await triggerGetCities({ stateId: id }).unwrap();
-        const loadedCities = result?.data?.cities || [];
-        setCities(loadedCities);
-        const currentCityId = String(selectedProfile?.cityId ?? (selectedProfile as any)?.city_id ?? "");
-        const targetCityId = watch("cityId") || currentCityId;
-        if (targetCityId && loadedCities.some((c) => getOptionId(c) === targetCityId)) {
-          setValue("cityId", targetCityId);
-        } else if (selectedProfile?.cityName || (selectedProfile as any)?.city_name) {
-          const cName = String((selectedProfile?.cityName || (selectedProfile as any)?.city_name || "")).trim().toLowerCase();
-          const matchingCity = loadedCities.find(
-            (city) =>
-              city.city_name?.trim().toLowerCase() === cName ||
-              (city as any).name?.trim().toLowerCase() === cName
-          );
-          if (matchingCity) setValue("cityId", getOptionId(matchingCity));
-        }
-      } catch {
-        setCities([]);
-      }
-    };
-    const id = Number(stateId);
-    if (id) {
-      void fetchCities(id);
-    } else {
-      setCities([]);
-    }
-  }, [stateId, triggerGetCities, selectedProfile, setValue]);
+    if (!cityQuery.currentData || !stateId || stateId !== initialFormValues?.stateId || form.getValues("cityId")) return;
+    const cityId = resolveOptionId("", selectedProfile?.cityName, cityQuery.currentData.data?.cities ?? [], ["city_name", "name"]);
+    if (cityId) setValue("cityId", cityId);
+  }, [cityQuery.currentData, stateId, initialFormValues, selectedProfile, form, setValue]);
 
   /* --- File upload ------------------------------------------------- */
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -480,11 +444,13 @@ export function ProfileEdit() {
   const displayName = selectedProfile?.fullName ?? (isEditingOwnProfile ? userDetails?.name : "") ?? "";
   const initials = displayName.slice(0, 2).toUpperCase();
   const avatarPath =
-    existingProfilePic ??
     selectedProfile?.profileImage ??
     (isEditingOwnProfile ? userDetails?.profilePic : undefined);
   const currentAvatar = previewUrl ?? avatarUrl(avatarPath);
 
+  const certificateFile: unknown = watch("certificate");
+  const hasSelectedCertificate = certificateFile instanceof File ||
+    (certificateFile instanceof FileList && certificateFile.length > 0);
   const isLoading = profileLoading || dropdownLoading;
 
   /* ---------------------------------------------------------------- */
@@ -499,9 +465,9 @@ export function ProfileEdit() {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-5">
+      <Main className="@container/profile flex flex-1 flex-col gap-4 @3xl/content:gap-5">
         {/* ── Back + heading ─────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-4 @2xl/profile:flex-row @2xl/profile:items-center @2xl/profile:justify-between">
           <div>
             <Button
               variant="outline"
@@ -517,7 +483,7 @@ export function ProfileEdit() {
               Update your information to keep your profile up to date.
             </p>
           </div>
-          <div className="hidden md:block shrink-0 rounded-lg bg-primary/5 px-4 py-2.5 border border-primary/10">
+          <div className="hidden shrink-0 rounded-xl border border-primary/10 bg-primary/5 px-4 py-2.5 text-right @2xl/profile:block">
             <p className="text-[13px] italic text-muted-foreground leading-snug">
               &ldquo;Small changes make a big difference.&rdquo;
             </p>
@@ -528,28 +494,26 @@ export function ProfileEdit() {
         {/* ── Main content ───────────────────────────────────── */}
         {isLoading ? (
           <EditSkeleton />
-        ) : profileError && !selectedProfile ? (
+        ) : profileError || !selectedProfile ? (
           <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive">
             Could not load this user’s profile. Go back and try again.
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)}>
-            <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-              {/* ======= LEFT: FORM SECTIONS ======= */}
-              <div className="space-y-5">
-                {/* Row 1: Photo + Personal Information */}
-                <div className="grid gap-5 md:grid-cols-[240px_1fr]">
-                  {/* ─── Profile Photo card ─── */}
-                  <Card className="py-0">
-                    <CardContent className="px-5 py-5 flex flex-col items-center">
-                      <div className="flex items-center gap-2 self-start mb-4">
-                        <Camera className="size-4 text-primary" />
-                        <h4 className="text-sm font-semibold">Profile Photo</h4>
-                      </div>
+            <div className={editGrid}>
+              <aside className="contents min-w-0 flex-col gap-4 @4xl/profile:flex">
+                {/* ─── Profile Photo card ─── */}
+                <Card className="py-0">
+                  <CardContent className="px-5 py-5 flex flex-col items-center">
+                    <div className="flex items-center gap-2 self-start mb-4">
+                      <Camera className="size-4 text-primary" />
+                      <h4 className="text-sm font-semibold">Profile Photo</h4>
+                    </div>
 
-                      <div className="relative mb-4">
-                        <Avatar className="size-[140px]">
-                          <AvatarImage src={currentAvatar} alt={displayName} />
+                    <div className="flex w-full flex-col items-center justify-center gap-4 @xs/profile:flex-row @4xl/profile:flex-col">
+                      <div className="relative shrink-0">
+                        <Avatar className="size-24 @4xl/profile:size-36">
+                          <AvatarImage src={currentAvatar} alt={displayName} className="object-cover" />
                           <AvatarFallback className="text-3xl font-bold bg-primary/10 text-primary">
                             {initials}
                           </AvatarFallback>
@@ -579,227 +543,206 @@ export function ProfileEdit() {
                         onChange={handleFileChange}
                       />
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5 mb-1"
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <Upload className="size-3.5" />
-                        Upload New Photo
-                      </Button>
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        JPG, PNG (Max 5MB)
+                      <div className="text-center">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-1.5 mb-1"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Upload className="size-3.5" />
+                          Upload New Photo
+                        </Button>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          JPG, PNG (Max 5MB)
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="order-last grid min-w-0 gap-4 @lg/profile:grid-cols-2 @4xl/profile:grid-cols-1">
+                  <Card className="py-0 bg-gradient-to-br from-primary/5 via-primary/2 to-transparent border-primary/10">
+                    <CardContent className="px-5 py-6 flex flex-col items-center text-center">
+                      <div className="flex items-center justify-center size-14 rounded-full bg-primary/10 mb-3">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="size-7 text-primary"
+                        >
+                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                          <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66" />
+                          <path d="m18 15-2-2" />
+                          <path d="m15 18-2-2" />
+                        </svg>
+                      </div>
+                      <h4 className="text-[15px] font-bold leading-snug">
+                        Keep Your Profile<br />Up to Date
+                      </h4>
+                      <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
+                        Your information helps us serve better and stay connected.
                       </p>
                     </CardContent>
                   </Card>
 
-                  {/* ─── Personal Information card ─── */}
                   <Card className="py-0">
-                    <CardContent className="px-5 py-5">
-                      <div className="flex items-center gap-2 mb-4">
-                        <User className="size-4 text-primary" />
-                        <h4 className="text-sm font-semibold">Personal Information</h4>
-                      </div>
+                    <CardContent className="px-5 py-4 space-y-3">
+                      {[
+                        "Accurate information improves communication",
+                        "Helps in better coordination",
+                        "Keeps your account secure",
+                        "Supports a stronger Medical Sewa community",
+                      ].map((text, i) => (
+                        <div key={i} className="flex items-start gap-2.5">
+                          <CircleCheck className="size-5 text-emerald-500 shrink-0 mt-0.5" />
+                          <p className="text-[12px] text-muted-foreground leading-snug">
+                            {text}
+                          </p>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              </aside>
 
-                      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                        <FormField label="Title" required error={errors.title?.message}>
-                          <Controller
-                            control={form.control}
-                            name="title"
-                            rules={validationRules.required("Title")}
-                            render={({ field }) => (
-                              <Select
-                                value={field.value || ""}
+              <div className="@container/fields min-w-0 space-y-4 @4xl/profile:space-y-5">
+                {/* ─── Personal Information card ─── */}
+                <Card className="py-0">
+                  <CardContent className="px-5 py-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <User className="size-4 text-primary" />
+                      <h4 className="text-sm font-semibold">Personal Information</h4>
+                    </div>
+                    <Separator className="mb-4 -mt-1" />
+
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <FormField label="Title" required error={errors.title?.message}>
+                        <Controller
+                          control={form.control}
+                          name="title"
+                          rules={validationRules.required("Title")}
+                          render={({ field }) => (
+                            <ProfileSelect
+                              value={field.value || ""}
+                              onValueChange={field.onChange}
+                            >
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select">
+                                  {getTitleLabel(field.value) || "Select"}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {DUMMY.titles.map((t) => (
+                                  <SelectItem key={t.value} value={t.value}>
+                                    {t.label}
+                                  </SelectItem>
+                                ))}
+                                {field.value &&
+                                  !DUMMY.titles.some((t) => t.value === field.value) && (
+                                    <SelectItem value={String(field.value)}>
+                                      {String(field.value)}
+                                    </SelectItem>
+                                  )}
+                              </SelectContent>
+                            </ProfileSelect>
+                          )}
+                        />
+                      </FormField>
+
+                      <FormField label="Full Name" required error={errors.fullName?.message}>
+                        <Input
+                          {...register("fullName", validationRules.fullName("Full name"))}
+                          placeholder="Full Name"
+                          aria-invalid={!!errors.fullName}
+                        />
+                      </FormField>
+
+                      <FormField label="Email" className="col-span-full" required error={errors.email?.message}>
+                        <Input
+                          {...register("email", validationRules.requiredEmail("Email"))}
+                          type="email"
+                          placeholder="Email"
+                          aria-invalid={!!errors.email}
+                        />
+                      </FormField>
+
+                      <FormField label="Mobile" required error={errors.mobileNo?.message}>
+                        <Input
+                          {...register("mobileNo", validationRules.mobileNumber)}
+                          placeholder="Mobile"
+                          aria-invalid={!!errors.mobileNo}
+                        />
+                      </FormField>
+
+                      <FormField label="Date of Birth" required error={errors.dateOfBirth?.message}>
+                        <Input
+                          {...register("dateOfBirth", validationRules.required("Date of Birth"))}
+                          type="date"
+                          max={new Date().toISOString().slice(0, 10)}
+                          aria-invalid={!!errors.dateOfBirth}
+                        />
+                      </FormField>
+
+                      <FormField label="Age">
+                        <Input
+                          {...register("age")}
+                          readOnly
+                          className="bg-muted/50"
+                        />
+                      </FormField>
+
+                      <FormField label="Gender" required error={errors.gender?.message}>
+                        <Controller
+                          control={form.control}
+                          name="gender"
+                          rules={validationRules.required("Gender")}
+                          render={({ field }) => {
+                            const normalizedVal =
+                              field.value === "1"
+                                ? "Male"
+                                : field.value === "2"
+                                ? "Female"
+                                : field.value === "3"
+                                ? "Other"
+                                : field.value || "";
+
+                            return (
+                              <ProfileSelect
+                                value={normalizedVal}
                                 onValueChange={field.onChange}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder="Select">
-                                    {getTitleLabel(field.value) || "Select"}
+                                    {getGenderLabel(normalizedVal) || "Select"}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {DUMMY.titles.map((t) => (
-                                    <SelectItem key={t.value} value={t.value}>
-                                      {t.label}
+                                  {DUMMY.genders.map((g) => (
+                                    <SelectItem key={g.value} value={g.value}>
+                                      {g.label}
                                     </SelectItem>
                                   ))}
-                                  {field.value &&
-                                    !DUMMY.titles.some((t) => t.value === field.value) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {String(field.value)}
+                                  {normalizedVal &&
+                                    !DUMMY.genders.some((g) => g.value === normalizedVal) && (
+                                      <SelectItem value={normalizedVal}>
+                                        {normalizedVal}
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </FormField>
-
-                        <FormField label="Full Name" required error={errors.fullName?.message}>
-                          <Input
-                            {...register("fullName", validationRules.fullName("Full name"))}
-                            placeholder="Full Name"
-                            aria-invalid={!!errors.fullName}
-                          />
-                        </FormField>
-
-                        <FormField label="Email" required error={errors.email?.message}>
-                          <Input
-                            {...register("email", validationRules.requiredEmail("Email"))}
-                            type="email"
-                            placeholder="Email"
-                            aria-invalid={!!errors.email}
-                          />
-                        </FormField>
-
-                        <FormField label="Mobile" required error={errors.mobileNo?.message}>
-                          <Input
-                            {...register("mobileNo", validationRules.mobileNumber)}
-                            placeholder="Mobile"
-                            aria-invalid={!!errors.mobileNo}
-                          />
-                        </FormField>
-
-                        <FormField label="Date of Birth" required error={errors.dateOfBirth?.message}>
-                          <Input
-                            {...register("dateOfBirth", validationRules.required("Date of Birth"))}
-                            type="date"
-                            max={new Date().toISOString().slice(0, 10)}
-                            aria-invalid={!!errors.dateOfBirth}
-                          />
-                        </FormField>
-
-                        <FormField label="Age">
-                          <Input
-                            {...register("age")}
-                            readOnly
-                            className="bg-muted/50"
-                          />
-                        </FormField>
-
-                        <FormField label="Gender" required error={errors.gender?.message}>
-                          <Controller
-                            control={form.control}
-                            name="gender"
-                            rules={validationRules.required("Gender")}
-                            render={({ field }) => {
-                              const normalizedVal =
-                                field.value === "1"
-                                  ? "Male"
-                                  : field.value === "2"
-                                  ? "Female"
-                                  : field.value === "3"
-                                  ? "Other"
-                                  : field.value || "";
-
-                              return (
-                                <Select
-                                  value={normalizedVal}
-                                  onValueChange={field.onChange}
-                                >
-                                  <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select">
-                                      {getGenderLabel(normalizedVal) || "Select"}
-                                    </SelectValue>
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {DUMMY.genders.map((g) => (
-                                      <SelectItem key={g.value} value={g.value}>
-                                        {g.label}
-                                      </SelectItem>
-                                    ))}
-                                    {normalizedVal &&
-                                      !DUMMY.genders.some((g) => g.value === normalizedVal) && (
-                                        <SelectItem value={normalizedVal}>
-                                          {normalizedVal}
-                                        </SelectItem>
-                                      )}
-                                  </SelectContent>
-                                </Select>
-                              );
-                            }}
-                          />
-                        </FormField>
-
-                        <FormField label="State" required error={errors.stateId?.message}>
-                          <Controller
-                            control={form.control}
-                            name="stateId"
-                            rules={validationRules.required("State")}
-                            render={({ field }) => (
-                              <Select
-                                value={field.value || ""}
-                                onValueChange={field.onChange}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="Select State">
-                                    {getStateLabel(field.value) || "Select State"}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {states.map((s, i) => {
-                                    const val = getOptionId(s) || String(i);
-                                    const label = s.state_name ?? (s as any).name ?? val;
-                                    return (
-                                      <SelectItem key={val} value={val}>
-                                        {label}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                  {field.value &&
-                                    !states.some((s) => getOptionId(s) === String(field.value)) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {selectedProfile?.stateName || (selectedProfile as any)?.state_name || String(field.value)}
-                                      </SelectItem>
-                                    )}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </FormField>
-
-                        <FormField label="City" required error={errors.cityId?.message}>
-                          <Controller
-                            control={form.control}
-                            name="cityId"
-                            rules={validationRules.required("City")}
-                            render={({ field }) => (
-                              <Select
-                                value={field.value || ""}
-                                onValueChange={field.onChange}
-                                disabled={citiesLoading}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder={citiesLoading ? "Loading…" : "Select City"}>
-                                    {getCityLabel(field.value) || (citiesLoading ? "Loading…" : "Select City")}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {cities.map((c, i) => {
-                                    const val = getOptionId(c) || String(i);
-                                    return (
-                                      <SelectItem key={val} value={val}>
-                                        {c.city_name ?? (c as any).name ?? val}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                  {field.value &&
-                                    !cities.some((c) => getOptionId(c) === String(field.value)) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {selectedProfile?.cityName || (selectedProfile as any)?.city_name || String(field.value)}
-                                      </SelectItem>
-                                    )}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </FormField>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
+                              </ProfileSelect>
+                            );
+                          }}
+                        />
+                      </FormField>
+                    </div>
+                  </CardContent>
+                </Card>
 
                 {/* ─── Professional Information ─── */}
                 <Card className="py-0">
@@ -810,14 +753,14 @@ export function ProfileEdit() {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
                       <FormField label="Role" required error={errors.userType?.message}>
                         <Controller
                           control={form.control}
                           name="userType"
                           rules={validationRules.required("Role")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || "ms"}
                               onValueChange={field.onChange}
                             >
@@ -830,7 +773,7 @@ export function ProfileEdit() {
                                 <SelectItem value="ms">Medical Sewadar</SelectItem>
                                 <SelectItem value="admin">Admin</SelectItem>
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -841,13 +784,13 @@ export function ProfileEdit() {
                           name="qualificationId"
                           rules={validationRules.required("Qualification")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Qualification">
-                                  {getQualificationLabel(field.value) || "Select Qualification"}
+                                  {getQualificationLabel(field.value) || field.value || "Select Qualification"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -867,7 +810,7 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -878,13 +821,13 @@ export function ProfileEdit() {
                           name="departmentId"
                           rules={validationRules.required("Department")}
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Department">
-                                  {getDepartmentLabel(field.value) || "Select Department"}
+                                  {getDepartmentLabel(field.value) || field.value || "Select Department"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -904,15 +847,20 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
 
                       <FormField label="Experience (Years)" required error={errors.experience?.message}>
                         <Input
-                          {...register("experience", validationRules.required("Experience"))}
+                          {...register("experience", {
+                            ...validationRules.required("Experience"),
+                            ...validationRules.experienceYears(),
+                          })}
                           type="number"
+                          min="0"
+                          max="60"
                           step="0.01"
                           placeholder="0.00"
                           aria-invalid={!!errors.experience}
@@ -938,13 +886,13 @@ export function ProfileEdit() {
                           control={form.control}
                           name="availableDayId"
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Available Days">
-                                  {getAvailableDayLabel(field.value) || "Select Available Days"}
+                                  {getAvailableDayLabel(field.value) || field.value || "Select Available Days"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -964,7 +912,7 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
@@ -974,13 +922,13 @@ export function ProfileEdit() {
                           control={form.control}
                           name="shiftTimeId"
                           render={({ field }) => (
-                            <Select
+                            <ProfileSelect
                               value={field.value || ""}
                               onValueChange={field.onChange}
                             >
                               <SelectTrigger className="w-full">
                                 <SelectValue placeholder="Select Preferred Shift Time">
-                                  {getShiftTimeLabel(field.value) || "Select Preferred Shift Time"}
+                                  {getShiftTimeLabel(field.value) || field.value || "Select Preferred Shift Time"}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
@@ -1000,41 +948,29 @@ export function ProfileEdit() {
                                     </SelectItem>
                                   )}
                               </SelectContent>
-                            </Select>
+                            </ProfileSelect>
                           )}
                         />
                       </FormField>
 
-                      <div className="space-y-1.5">
+                      <div className="col-span-full min-w-0 space-y-1.5">
                         <FileUploadField
                           label="Certificate"
-                          existingUrl={existingCertificate}
                           regId={userId}
                           accept=".jpg,.jpeg,.png,.pdf"
                           selectedFile={watch("certificate")}
                           register={register("certificate")}
                         />
-                        {(existingCertificate || (selectedProfile as any)?.certificate_doc_path) && userId && (
-                          <div className="flex items-center gap-2 pt-0.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-8 gap-1.5 text-xs text-[#0066FF] hover:text-blue-700 font-semibold"
-                              onClick={() => void openDocumentView(userId)}
-                            >
-                              <ExternalLink className="size-3.5" />
-                              View Certificate
-                            </Button>
-                          </div>
+                        {selectedProfile.certificate && !hasSelectedCertificate && (
+                          <SavedCertificatePreview userId={userId} />
                         )}
                       </div>
 
+                      <FormField label="Samagam Held In">
+                        <Input {...register("samagamHeldIn")} />
+                      </FormField>
                       <FormField label="Joined Date">
-                        <Input
-                          {...register("samagamHeldIn")}
-                          type="date"
-                        />
+                        <Input type="date" value={selectedProfile.joinedDate?.slice(0, 10) ?? ""} readOnly />
                       </FormField>
                     </div>
                   </CardContent>
@@ -1049,30 +985,31 @@ export function ProfileEdit() {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                      <FormField label="Address" required error={errors.address?.message}>
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <FormField label="Address" className="@xl/fields:flex @xl/fields:flex-col" required error={errors.address?.message}>
                         <Textarea
                           {...register("address", validationRules.required("Address"))}
                           placeholder="Address"
+                          className="@xl/fields:grow"
                           rows={3}
                           aria-invalid={!!errors.address}
                         />
                       </FormField>
 
-                      <div className="space-y-3">
+                      <div className="min-w-0 space-y-4">
                         <FormField label="State" required error={errors.stateId?.message}>
                           <Controller
                             control={form.control}
                             name="stateId"
                             rules={validationRules.required("State")}
                             render={({ field }) => (
-                              <Select
+                              <ProfileSelect
                                 value={field.value || ""}
-                                onValueChange={field.onChange}
+                                onValueChange={(next) => { if (next !== field.value) setValue("cityId", ""); field.onChange(next); }}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder="Select State">
-                                    {getStateLabel(field.value) || "Select State"}
+                                    {getStateLabel(field.value) || field.value || "Select State"}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1092,7 +1029,7 @@ export function ProfileEdit() {
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
+                              </ProfileSelect>
                             )}
                           />
                         </FormField>
@@ -1103,14 +1040,14 @@ export function ProfileEdit() {
                             name="cityId"
                             rules={validationRules.required("City")}
                             render={({ field }) => (
-                              <Select
+                              <ProfileSelect
                                 value={field.value || ""}
                                 onValueChange={field.onChange}
                                 disabled={citiesLoading}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder={citiesLoading ? "Loading…" : "Select City"}>
-                                    {getCityLabel(field.value) || (citiesLoading ? "Loading…" : "Select City")}
+                                    {getCityLabel(field.value) || field.value || (citiesLoading ? "Loading…" : "Select City")}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1129,7 +1066,7 @@ export function ProfileEdit() {
                                       </SelectItem>
                                     )}
                                 </SelectContent>
-                              </Select>
+                              </ProfileSelect>
                             )}
                           />
                         </FormField>
@@ -1162,7 +1099,8 @@ export function ProfileEdit() {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <p className="col-span-full text-sm text-muted-foreground">Leave recovery answers blank to keep the saved answers.</p>
                       <FormField label="Favorite Food" error={errors.favoriteFood?.message}>
                         <Input
                           {...register("favoriteFood", validationRules.noWhitespaceOnly("Favorite food"))}
@@ -1190,7 +1128,7 @@ export function ProfileEdit() {
                           placeholder="Mother's Name"
                         />
                       </FormField>
-                      <FormField label="Remark" error={errors.remark?.message}>
+                      <FormField label="Remark" className="col-span-full" error={errors.remark?.message}>
                         <Textarea
                           {...register("remark", validationRules.noWhitespaceOnly("Remark"))}
                           placeholder="Remark"
@@ -1199,72 +1137,21 @@ export function ProfileEdit() {
                     </div>
                   </CardContent>
                 </Card>
+
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleBackToProfile}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting} className="gap-2">
+                    <Save className="size-4" />
+                    Save Changes
+                  </Button>
+                </div>
               </div>
-
-              {/* ======= RIGHT: SIDEBAR ======= */}
-              <div className="space-y-4">
-                <Card className="py-0 bg-gradient-to-br from-primary/5 via-primary/2 to-transparent border-primary/10">
-                  <CardContent className="px-5 py-6 flex flex-col items-center text-center">
-                    <div className="flex items-center justify-center size-14 rounded-full bg-primary/10 mb-3">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="size-7 text-primary"
-                      >
-                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                        <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66" />
-                        <path d="m18 15-2-2" />
-                        <path d="m15 18-2-2" />
-                      </svg>
-                    </div>
-                    <h4 className="text-[15px] font-bold leading-snug">
-                      Keep Your Profile<br />Up to Date
-                    </h4>
-                    <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
-                      Your information helps us serve better and stay connected.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="py-0">
-                  <CardContent className="px-5 py-4 space-y-3">
-                    {[
-                      "Accurate information improves communication",
-                      "Helps in better coordination",
-                      "Keeps your account secure",
-                      "Supports a stronger Medical Sewa community",
-                    ].map((text, i) => (
-                      <div key={i} className="flex items-start gap-2.5">
-                        <CircleCheck className="size-5 text-emerald-500 shrink-0 mt-0.5" />
-                        <p className="text-[12px] text-muted-foreground leading-snug">
-                          {text}
-                        </p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-
-            {/* ── Bottom action bar ─────────────────────────────── */}
-            <Separator className="my-5" />
-            <div className="flex items-center justify-end gap-3 pb-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleBackToProfile}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting} className="gap-2">
-                <Save className="size-4" />
-                Save Changes
-              </Button>
             </div>
           </form>
         )}

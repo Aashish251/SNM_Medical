@@ -1,5 +1,5 @@
 import { baseApi } from "@shared/api/baseApi";
-import {
+import type {
   ForgotPasswordRequest,
   ForgotPasswordResponse,
   ResetPasswordRequest,

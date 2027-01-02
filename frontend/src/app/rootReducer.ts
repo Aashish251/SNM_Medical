@@ -1,6 +1,6 @@
 import { combineReducers } from "@reduxjs/toolkit";
 import { persistReducer } from "redux-persist";
-import storage from "redux-persist/lib/storage";
+import storage from "redux-persist/lib/storage/session";
 
 import { baseApi } from "@shared/api/baseApi";
 import authReducer from "@entities/session/model/authSlice";

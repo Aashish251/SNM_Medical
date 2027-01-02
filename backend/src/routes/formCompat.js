@@ -1,3 +1,5 @@
+const authenticateToken = require('../middlewares/auth');
+const { isAdmin } = require('../middlewares/role');
 const express = require("express");
 const communityController = require("../controllers/communityController");
 const patientController = require("../controllers/patientController");
@@ -5,6 +7,7 @@ const patientController = require("../controllers/patientController");
 const router = express.Router();
 
 router.post("/save-drive",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Community']
      #swagger.summary = 'Create blood drive (legacy form endpoint)'
      #swagger.description = 'Compatibility endpoint for older forms. Prefer POST /api/community/blood-drives for new clients.'
@@ -17,10 +20,11 @@ router.post("/save-drive",
      #swagger.responses[400] = { description: 'Invalid blood drive data' }
      #swagger.responses[500] = { description: 'Failed to save blood drive' }
   */
-  communityController.createBloodDrive
+  authenticateToken, isAdmin, communityController.createBloodDrive
 );
 
 router.post("/save-health-drive",
+  /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['Community']
      #swagger.summary = 'Create health drive (legacy form endpoint)'
      #swagger.description = 'Compatibility endpoint for older forms. Prefer POST /api/community/health-drives for new clients.'
@@ -33,7 +37,7 @@ router.post("/save-health-drive",
      #swagger.responses[400] = { description: 'Invalid health drive data' }
      #swagger.responses[500] = { description: 'Failed to save health drive' }
   */
-  communityController.createHealthDrive
+  authenticateToken, isAdmin, communityController.createHealthDrive
 );
 
 router.post("/save-patient-registration",

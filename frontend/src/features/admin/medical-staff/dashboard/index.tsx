@@ -13,7 +13,7 @@ import {
 import LoadingSpinner from "@shared/components/LoadingSpinner";
 import { WidgetErrorBoundary } from "@shared/error";
 import { imageMap } from "@shared/config/imageMap";
-import { StatItem } from "./type";
+import type { StatItem } from "./type";
 import { DEFAULT_PROFILE_IMAGE } from "@assets/index";
 
 const AdminDashboard: React.FC = () => {

@@ -137,7 +137,7 @@ export function MasterSearchFilterCard({
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
       {/* Header with darker title bar background */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-100/90 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-800/90">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-200 p-4 sm:px-6 dark:border-slate-700/80 dark:bg-slate-950">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
             <Filter className="h-5 w-5" />
@@ -152,7 +152,7 @@ export function MasterSearchFilterCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Saved Filters Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -225,14 +225,14 @@ export function MasterSearchFilterCard({
 
       {/* Collapsible Body */}
       {!isCollapsed && (
-        <form onSubmit={handleSubmit(onSubmit)} className="p-4 sm:p-6 sm:pt-5">
+        <form onSubmit={handleSubmit(onSubmit)} className="@container/filters p-4 sm:p-6 sm:pt-5">
           {/* 8 Field Grid with Icons on left & no duplicate label above */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 @lg/filters:grid-cols-2 @5xl/filters:grid-cols-4">
             {/* 1. Search by name, contact or email */}
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
               <Input
-                placeholder="Search by name, contact or email..."
+                placeholder="Search by name, phone or email"
                 {...register("searchTerm")}
                 className="h-9.5 rounded-lg border-slate-200 bg-white pl-9 text-xs shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800"
               />
@@ -429,7 +429,7 @@ export function MasterSearchFilterCard({
             </div>
 
             {/* Reset & Search Buttons */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"

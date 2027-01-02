@@ -8,7 +8,11 @@ const { ConflictError, ValidationError } = require("../utils/errorHandler");
 const BCRYPT_ROUNDS = 12;
 const MAX_REGISTRATION_AGE = 120;
 
-const isDatabaseFlagSet = (value) => value === true || value === 1 || value === "1";
+function readAvailabilityFlag(value) {
+  if (value === true || value === 1 || value === "1") return true;
+  if (value === false || value === 0 || value === "0") return false;
+  throw new Error("Unable to verify registration details.");
+}
 
 const getAgeFromDateOfBirth = (dateOfBirth) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateOfBirth || ""));
@@ -42,19 +46,24 @@ const getAgeFromDateOfBirth = (dateOfBirth) => {
   return age <= MAX_REGISTRATION_AGE ? age : null;
 };
 
-const GENDER_MAP = {
-  male: 1,
-  female: 2,
-  other: 3,
+const TITLES = new Set(["Mr", "Mrs", "Ms", "Dr", "CA", "Sir", "Eng", "Adv", "Miss", "Prof"]);
+const SELECTIONS = {
+  stateId: "State",
+  cityId: "City",
+  qualificationId: "Qualification",
+  departmentId: "Department",
+  availableDayId: "Available days",
+  shiftTimeId: "Preferred shift time",
 };
 
-/**
- * Normalizes gender input from string or number to standard ID
- */
 const normalizeGender = (gender) => {
-  const parsed = parseInt(gender, 10);
-  if (!isNaN(parsed) && parsed > 0) return parsed;
-  return GENDER_MAP[String(gender || "").toLowerCase()] || 1;
+  if (typeof gender !== "number" && typeof gender !== "string") return null;
+  switch (String(gender).toLowerCase()) {
+    case "male": case "1": return 1;
+    case "female": case "2": return 2;
+    case "other": case "3": return 3;
+    default: return null;
+  }
 };
 
 /**
@@ -68,15 +77,25 @@ const findExistingUser = async ({ email = "", mobileNo = "" } = {}) => {
     return { emailExists: false, mobileExists: false, available: true };
   }
 
+  // Older registrations can have an unset deletion flag and formatted contact details.
   const [rows] = await promisePool.execute(
     `SELECT
-      (SELECT COUNT(1) FROM registration_tbl WHERE is_deleted = 0 AND ? <> '' AND LOWER(TRIM(email)) = ?) > 0 AS email_exists,
-      (SELECT COUNT(1) FROM registration_tbl WHERE is_deleted = 0 AND ? <> '' AND mobile_no = ?) > 0 AS mobile_exists`,
-    [cleanEmail, cleanEmail, cleanMobile, cleanMobile]
+      EXISTS (
+        SELECT 1 FROM registration_tbl
+        WHERE (is_deleted = 0 OR is_deleted IS NULL) AND ? <> ''
+          AND LOWER(TRIM(REPLACE(REPLACE(REPLACE(email, CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' '))) = ?
+      ) AS email_exists,
+      EXISTS (
+        SELECT 1 FROM registration_tbl
+        WHERE (is_deleted = 0 OR is_deleted IS NULL) AND ? <> ''
+          AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(mobile_no),
+            ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '') IN (?, ?, ?, ?)
+      ) AS mobile_exists`,
+    [cleanEmail, cleanEmail, cleanMobile, cleanMobile, `+91${cleanMobile}`, `91${cleanMobile}`, `0${cleanMobile}`]
   );
 
-  const emailExists = isDatabaseFlagSet(rows[0]?.email_exists);
-  const mobileExists = isDatabaseFlagSet(rows[0]?.mobile_exists);
+  const emailExists = readAvailabilityFlag(rows[0]?.email_exists);
+  const mobileExists = readAvailabilityFlag(rows[0]?.mobile_exists);
 
   return {
     emailExists,
@@ -91,9 +110,9 @@ const findExistingUser = async ({ email = "", mobileNo = "" } = {}) => {
 const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, genderValue }) => [
   "insert",
   0,
-  data.userType || "ms",
+  "ms",
   loginId,
-  data.title || "Mr",
+  data.title,
   data.fullName,
   data.email,
   hashedPassword,
@@ -101,18 +120,18 @@ const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, gend
   data.dateOfBirth,
   genderValue,
   data.address || "",
-  parseInt(data.stateId, 10) || 0,
-  parseInt(data.cityId, 10) || 0,
-  parseInt(data.qualificationId, 10) || 0,
-  parseInt(data.departmentId, 10) || 0,
-  parseInt(data.availableDayId, 10) || 0,
-  parseInt(data.shiftTimeId, 10) || 0,
+  Number(data.stateId),
+  Number(data.cityId),
+  Number(data.qualificationId),
+  Number(data.departmentId),
+  Number(data.availableDayId),
+  Number(data.shiftTimeId),
   filePaths.profileImagePath || "",
   filePaths.certificatePath || "",
-  parseInt(data.isPresent, 10) || 0,
-  parseInt(data.passEntry, 10) || 0,
-  parseInt(data.sewaLocationId, 10) || 0,
-  "", // placeholder required by stored procedure
+  0,
+  0,
+  0,
+  data.remark || "", // p_remark is supplied only by the authenticated admin route
   parseFloat(data.experience) || 0,
   data.lastSewa || "",
   data.recommendedBy || "",
@@ -122,7 +141,7 @@ const buildUserProfileParams = ({ data, filePaths, hashedPassword, loginId, gend
   data.childhoodNickname || "",
   data.motherMaidenName || "",
   data.hobbies || "",
-  parseInt(data.isAaproved, 10) || 0,
+  0,
 ];
 
 /**
@@ -133,7 +152,9 @@ const validateUserData = (data) => {
 
   // Required fields must be non-empty and not whitespace-only
   const requiredFields = [
+    { label: "Title", value: data.title },
     { label: "Full name", value: fullName },
+    { label: "Address", value: data.address },
     { label: "Email", value: email },
     { label: "Password", value: password },
     { label: "Confirm password", value: confirmPassword },
@@ -142,37 +163,48 @@ const validateUserData = (data) => {
   ];
   for (const { label, value } of requiredFields) {
     if (value === undefined || value === null || typeof value !== "string" || value.trim().length === 0) {
-      throw new Error(`${label} is required`);
+      throw new ValidationError(`${label} is required`);
+    }
+  }
+
+  if (!TITLES.has(data.title)) throw new ValidationError("Select a valid title");
+  if (!normalizeGender(data.gender)) throw new ValidationError("Select a valid gender");
+  for (const [key, label] of Object.entries(SELECTIONS)) {
+    const id = data[key];
+    if ((typeof id !== "number" && typeof id !== "string") ||
+        !/^[1-9]\d*$/.test(String(id)) || !Number.isSafeInteger(Number(id))) {
+      throw new ValidationError(`Select a valid option for ${label}`);
     }
   }
 
   // Full name: required, letters only with single spaces between words, 2-50 chars
   if (!validators.name(fullName)) {
-    throw new Error("Full name should contain only letters with single spaces between words and be between 2 and 50 characters");
+    throw new ValidationError("Full name should contain only letters with single spaces between words and be between 2 and 50 characters");
   }
 
   // Email: required, valid format
   if (!validators.email(email)) {
-    throw new Error("Invalid email address");
+    throw new ValidationError("Invalid email address");
   }
 
   // Phone: required, valid 10-digit mobile
   if (!validators.mobile(mobileNo)) {
-    throw new Error("Invalid mobile number");
+    throw new ValidationError("Invalid mobile number");
   }
 
   // Experience: numeric only, allow decimals, min 0, max 60
   if (data.experience !== undefined && data.experience !== "" && data.experience !== null) {
     if (!validators.experience(data.experience)) {
-      throw new Error("Enter your experience");
+      throw new ValidationError("Enter your experience between 0 and 60 years, with up to two decimal places");
     }
   }
 
   if (getAgeFromDateOfBirth(dateOfBirth) === null) {
-    throw new Error("Birthdate must be valid and no more than 120 years ago");
+    throw new ValidationError("Birthdate must be valid and no more than 120 years ago");
   }
-  if (!validators.password(password)) throw new Error("Password must be at least 6 characters");
-  if (password !== confirmPassword) throw new Error("Passwords do not match");
+  if (password.length > 16) throw new ValidationError("Password must be at most 16 characters");
+  if (!validators.password(password)) throw new ValidationError("Password must be at least 6 characters");
+  if (password !== confirmPassword) throw new ValidationError("Passwords do not match");
 
   // Required security questions: 2-100 characters after trimming, not whitespace-only, alphabets and spaces only
   const securityQuestions = [
@@ -183,14 +215,14 @@ const validateUserData = (data) => {
   ];
   for (const { label, value } of securityQuestions) {
     if (value === undefined || value === null || typeof value !== "string" || value.trim().length === 0) {
-      throw new Error(`${label} is required`);
+      throw new ValidationError(`${label} is required`);
     }
     const trimmed = value.trim();
     if (trimmed.length < 2 || trimmed.length > 100) {
-      throw new Error(`${label} must be between 2 and 100 characters`);
+      throw new ValidationError(`${label} must be between 2 and 100 characters`);
     }
     if (!/^[A-Za-z\s]+$/.test(trimmed)) {
-      throw new Error(`${label} should contain only alphabets and spaces (no numbers or symbols)`);
+      throw new ValidationError(`${label} should contain only alphabets and spaces (no numbers or symbols)`);
     }
   }
 
@@ -204,25 +236,22 @@ const validateUserData = (data) => {
     if (value && typeof value === "string") {
       const normalized = normalizeText(value);
       if (normalized.length > 100) {
-        throw new Error(`${label} must be at most 100 characters`);
+        throw new ValidationError(`${label} must be at most 100 characters`);
       }
       if (!PATTERNS.alphanumericText.test(normalized)) {
-        throw new Error(`${label} must contain letters, spaces, and common punctuation`);
+        throw new ValidationError(`${label} must contain letters, spaces, and common punctuation`);
       }
     }
   }
 
-  // Address: min 5, max 500, at least one letter
-  if (data.address !== undefined && data.address !== null && String(data.address).trim() !== "") {
-    if (!validators.address(data.address)) {
-      throw new Error("Address must be between 5 and 500 characters and contain at least one letter");
-    }
+  if (!validators.address(data.address)) {
+    throw new ValidationError("Address must be between 5 and 500 characters and contain at least one letter");
   }
 
   // Remark: optional, max 500, no whitespace-only
   if (data.remark !== undefined && data.remark !== null && data.remark !== "") {
-    if (!validators.remark(data.remark)) {
-      throw new Error("Remark cannot contain only spaces and must be at most 500 characters");
+    if (typeof data.remark !== "string" || !validators.remark(data.remark)) {
+      throw new ValidationError("Remark cannot contain only spaces and must be at most 500 characters");
     }
   }
 };
@@ -299,8 +328,8 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
 
   data.email = normalizeEmail(data.email);
   data.mobileNo = normalizePhone(data.mobileNo);
-  data.password = String(rawUserData.password ?? "").trim();
-  data.confirmPassword = String(rawUserData.confirmPassword ?? "").trim();
+  data.password = rawUserData.password;
+  data.confirmPassword = rawUserData.confirmPassword;
 
   // 1. Validation (Fail-fast before DB queries)
   validateUserData(data);
@@ -319,18 +348,15 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
     duplicateMessages.push("Mobile number already registered");
   }
   if (duplicateMessages.length > 0) {
-    // Use field-specific messages and appropriate HTTP status
-    const existingErrors = duplicateMessages.map((msg) => new Error(msg));
-    throw existingErrors.length === 1
-      ? new Error(duplicateMessages[0])
-      : new ValidationError(duplicateMessages.join(". "));
+    throw new ConflictError(duplicateMessages.join(". "));
   }
 
   // 3. Normalize values and hash password
   const genderValue = normalizeGender(data.gender);
   const hashedPassword = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-  const userType = data.userType || "ms";
-  const loginId = `${userType}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const loginId = `ms_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  if (typeof filePaths === "function") filePaths = await filePaths();
 
   // 4. Build parameter array and execute stored procedure
   const paramArr = buildUserProfileParams({
@@ -346,7 +372,7 @@ exports.createUser = async (rawUserData = {}, filePaths = {}) => {
     paramArr
   );
 
-  logger.info("User registered successfully", { email: data.email, loginId });
+  logger.info("User registered successfully", { loginId });
 
   return {
     success: true,

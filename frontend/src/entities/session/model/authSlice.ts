@@ -13,14 +13,19 @@ const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    signIn(state, action: PayloadAction<SignInPayload>) {
-      state.isSignedIn = true;
-      state.token = action.payload.token;
-      state.userType = action.payload.userType;
-      state.userDetails = action.payload.userDetails ?? null;
-      state.error = null;
+    signIn: {
+      prepare(payload: SignInPayload) { return { payload, meta: { sessionId: crypto.randomUUID() } }; },
+      reducer(state, action: PayloadAction<SignInPayload, string, { sessionId: string }>) {
+        state.sessionId = action.meta.sessionId;
+        state.isSignedIn = true;
+        state.token = action.payload.token;
+        state.userType = action.payload.userType;
+        state.userDetails = action.payload.userDetails ?? null;
+        state.error = null;
+      },
     },
     signOut(state) {
+      state.sessionId = undefined;
       state.isSignedIn = false;
       state.token = undefined;
       state.userType = undefined;

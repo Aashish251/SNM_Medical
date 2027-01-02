@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { showSubmittedData } from "@admin/lib/show-submitted-data";
-import { isValidEmail, validatePassword, validationRules, trimFormValues } from "@admin/lib/form-validation";
+import { validatePassword, validationRules, trimFormValues } from "@admin/lib/form-validation";
 import { Button } from "@admin/components/ui/button";
 import {
   Dialog,
@@ -93,7 +93,7 @@ export function UsersActionDialog({
             Click save when you&apos;re done.
           </DialogDescription>
         </DialogHeader>
-        <div className="h-105 w-[calc(100%+0.75rem)] overflow-y-auto py-1 pe-3">
+        <div className="min-w-0 py-1 sm:max-h-[min(26.25rem,50dvh)] sm:overflow-y-auto sm:pe-3">
           <Form {...form}>
             <form
               id="user-form"
@@ -105,12 +105,12 @@ export function UsersActionDialog({
                 name="firstName"
                 rules={validationRules.required("First Name")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">First Name</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">First Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="John" className="col-span-4" autoComplete="off" {...field} />
+                      <Input placeholder="John" className="min-w-0 sm:col-span-4" autoComplete="off" {...field} />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -119,12 +119,12 @@ export function UsersActionDialog({
                 name="lastName"
                 rules={validationRules.required("Last Name")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Last Name</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Last Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Doe" className="col-span-4" autoComplete="off" {...field} />
+                      <Input placeholder="Doe" className="min-w-0 sm:col-span-4" autoComplete="off" {...field} />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -133,12 +133,12 @@ export function UsersActionDialog({
                 name="username"
                 rules={validationRules.required("Username")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Username</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Username</FormLabel>
                     <FormControl>
-                      <Input placeholder="john_doe" className="col-span-4" {...field} />
+                      <Input placeholder="john_doe" className="min-w-0 sm:col-span-4" {...field} />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -147,12 +147,12 @@ export function UsersActionDialog({
                 name="email"
                 rules={validationRules.requiredEmail("Email")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Email</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="john.doe@gmail.com" className="col-span-4" {...field} />
+                      <Input placeholder="john.doe@gmail.com" className="min-w-0 sm:col-span-4" {...field} />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -161,12 +161,12 @@ export function UsersActionDialog({
                 name="phoneNumber"
                 rules={validationRules.required("Phone number")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Phone Number</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Phone Number</FormLabel>
                     <FormControl>
-                      <Input placeholder="+123456789" className="col-span-4" {...field} />
+                      <Input placeholder="+123456789" className="min-w-0 sm:col-span-4" {...field} />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -175,16 +175,16 @@ export function UsersActionDialog({
                 name="role"
                 rules={validationRules.required("Role")}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Role</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Role</FormLabel>
                     <SelectDropdown
                       defaultValue={field.value}
                       onValueChange={field.onChange}
                       placeholder="Select a role"
-                      className="col-span-4"
+                      className="min-w-0 sm:col-span-4"
                       items={roles.map(({ label, value }) => ({ label, value }))}
                     />
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -195,16 +195,16 @@ export function UsersActionDialog({
                   validate: (value) => validatePassword(value, isEdit),
                 }}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Password</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Password</FormLabel>
                     <FormControl>
                       <PasswordInput
                         placeholder="e.g., S3cur3P@ssw0rd"
-                        className="col-span-4"
+                        className="min-w-0 sm:col-span-4"
                         {...field}
                       />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />
@@ -219,17 +219,17 @@ export function UsersActionDialog({
                   },
                 }}
                 render={({ field }) => (
-                  <FormItem className="grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1">
-                    <FormLabel className="col-span-2 text-end">Confirm Password</FormLabel>
+                  <FormItem className="grid grid-cols-1 items-center sm:grid-cols-6 space-y-0 gap-x-4 gap-y-1">
+                    <FormLabel className="sm:col-span-2 sm:text-end">Confirm Password</FormLabel>
                     <FormControl>
                       <PasswordInput
                         disabled={!isPasswordTouched}
                         placeholder="e.g., S3cur3P@ssw0rd"
-                        className="col-span-4"
+                        className="min-w-0 sm:col-span-4"
                         {...field}
                       />
                     </FormControl>
-                    <FormMessage className="col-span-4 col-start-3" />
+                    <FormMessage className="sm:col-span-4 sm:col-start-3" />
                   </FormItem>
                 )}
               />

@@ -34,7 +34,10 @@ export const baseQueryWithAuth: BaseQueryFn<
   unknown,
   FetchBaseQueryError
 > = async (args, api, extraOptions) => {
+  const session = () => (api.getState() as { auth?: { token?: string; sessionId?: string } }).auth;
+  const sessionId = session()?.sessionId;
   const result = await rawBaseQuery(args, api, extraOptions);
+  if (session()?.sessionId !== sessionId) return { error: { status: "CUSTOM_ERROR", error: "Session changed" } };
   const refreshedToken = result.meta?.response?.headers.get("X-Session-Token");
   if (refreshedToken) api.dispatch(refreshToken(refreshedToken));
 
@@ -42,7 +45,7 @@ export const baseQueryWithAuth: BaseQueryFn<
   if (result.error?.status === 401 && state.auth?.token) {
     api.dispatch(signOut());
     if (typeof window !== "undefined") {
-      localStorage.setItem("snm-session-event", JSON.stringify({ type: "expired", at: Date.now() }));
+      localStorage.setItem("snm-session-event", JSON.stringify({ type: "expired", sessionId, at: Date.now() }));
       window.location.assign("/login?reason=timeout");
     }
     toast.error("Your session has expired. Please log in again.");
@@ -65,6 +68,7 @@ export const baseApi = createApi({
     "RegistrationDropdown",
     "Reports",
     "UserDetails",
+    "WebsiteContent",
   ],
   endpoints: () => ({}),
 });

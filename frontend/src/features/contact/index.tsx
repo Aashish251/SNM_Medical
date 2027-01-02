@@ -1,17 +1,15 @@
+import { useWebsiteContent } from "@entities/website-content/api";
+import { mailDraft } from "@shared/utils/mailDraft";
 import {
-  SNM_CONTACT_PAGE_FORM_SUCCESS_MESSAGE,
   SNM_CONTACT_PAGE_FORM_TITLE_LABEL,
   SNM_CONTACT_PAGE_HEADING,
   SNM_CONTACT_PAGE_SUBHEADING,
-  SNM_SITE_ADDRESS,
-  SNM_SITE_EMAIL,
-  SNM_SITE_PHONE,
 } from "@shared/constants";
-import React, { useState, useRef } from "react";
-import { FaMapMarkerAlt, FaPhone, FaEnvelope, FaClock } from "react-icons/fa";
+import React, { useState } from "react";
+import { FaMapMarkerAlt, FaPhone, FaEnvelope } from "react-icons/fa";
 
 export default function Contact() {
-  const [profileImage, setProfileImage] = useState<string | null>(null);
+  const { contact } = useWebsiteContent();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -19,23 +17,6 @@ export default function Contact() {
     subject: "",
     message: "",
   });
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result)
-          setProfileImage(event.target.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleProfileClick = () => fileInputRef.current?.click();
-
   const handleInputChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -47,16 +28,9 @@ export default function Contact() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // console.log("Form submitted:", formData);
-    setIsSubmitted(true);
-    setFormData({
-      name: "",
-      email: "",
-      phone: "",
-      subject: "",
-      message: "",
-    });
-    setTimeout(() => setIsSubmitted(false), 5000);
+    window.location.href = mailDraft(contact.email, formData.subject, [
+      formData.message, "", formData.name, formData.email, formData.phone,
+    ]);
   };
 
   return (
@@ -86,25 +60,25 @@ export default function Contact() {
                     {
                       icon: <FaMapMarkerAlt />,
                       title: "Address",
-                      desc: `${SNM_SITE_ADDRESS}`,
+                      desc: `${contact.address}`,
                     },
                     {
                       icon: <FaPhone />,
                       title: "Phone",
-                      desc: `${SNM_SITE_PHONE}`,
+                      desc: `${contact.phone}`,
                     },
                     {
                       icon: <FaEnvelope />,
                       title: "Email",
-                      desc: `${SNM_SITE_EMAIL}`,
+                      desc: `${contact.email}`,
                     },
                     // { icon: <FaClock />, title: "Working Hours", desc: "Monday - Friday: 9:00 - 17:00\nSaturday: 10:00 - 14:00" },
-                  ].map((item, idx) => (
-                    <div key={idx} className="flex items-start">
+                  ].map((item) => (
+                    <div key={item.title} className="flex items-start">
                       <div className="bg-purple-100 p-2 rounded-full mr-4 text-purple-600">
                         {item.icon}
                       </div>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <h4 className="font-medium text-gray-800">
                           {item.title}
                         </h4>
@@ -120,15 +94,16 @@ export default function Contact() {
               {/* Map */}
               <div className="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-lg shadow-sm">
                 <div className="aspect-w-16 aspect-h-9 rounded-md overflow-hidden">
-                  <iframe
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3022.215209132828!2d-73.987844924525!3d40.74844047138961!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDDCsDQ0JzU0LjQiTiA3M8KwNTknMTQuMiJX!5e0!3m2!1sen!2sus!4v1620000000000!5m2!1sen!2sus"
+                  {/^https:\/\/www\.google\.com\/maps\/embed\?[^\s#]+$/.test(contact.mapUrl) && <iframe
+                    title="Contact location"
+                    src={contact.mapUrl}
                     width="100%"
                     height="300"
                     style={{ border: 0 }}
                     allowFullScreen
                     loading="lazy"
                     className="rounded-md"
-                  ></iframe>
+                  ></iframe>}
                 </div>
               </div>
             </div>
@@ -139,11 +114,7 @@ export default function Contact() {
                 {SNM_CONTACT_PAGE_FORM_TITLE_LABEL}
               </h3>
 
-              {isSubmitted && (
-                <div className="mb-6 p-4 bg-green-100 text-green-700 rounded-lg">
-                  {SNM_CONTACT_PAGE_FORM_SUCCESS_MESSAGE}
-                </div>
-              )}
+              <p className="mb-4 text-sm">Open a draft in your email app, add any attachments there, then send it to {contact.email}.</p>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
@@ -249,7 +220,7 @@ export default function Contact() {
                   type="submit"
                   className="w-full bg-to-two-right-theme-gradient text-white px-6 py-3 rounded-lg font-medium hover:from-purple-700 hover:to-pink-600 transition-all shadow-md"
                 >
-                  Send Message
+                  Open email draft
                 </button>
               </form>
             </div>

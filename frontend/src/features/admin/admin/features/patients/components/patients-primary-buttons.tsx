@@ -6,7 +6,7 @@ export function PatientsPrimaryButtons() {
   const { setOpen } = usePatients();
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button className="space-x-1" onClick={() => setOpen("add")}>
         <span>Add Patient</span> <UserPlus size={18} />
       </Button>

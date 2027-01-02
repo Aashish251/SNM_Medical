@@ -7,9 +7,9 @@ import {
   TextField,
 } from "@shared/components/FormInputs";
 import { SearchableSelect } from "@shared/components/FormInputs/SearchableSelect";
-import { createFileValidation, createTrimOnBlurHandler, validationRules } from "@shared/lib/formValidation";
+import { createFileValidation, validationRules } from "@shared/lib/formValidation";
 import { toast } from "@shared/lib/toast";
-import { requiredFields, STEP_FIELDS } from "@shared/config/common";
+import { STEP_FIELDS } from "@shared/config/common";
 import type { UseFormReturn } from "react-hook-form";
 import type { FormValues } from "@shared/types/CommonType";
 
@@ -56,8 +56,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
   const handleNext = async () => {
     form.clearErrors("root");
-    const fieldsToValidate = STEP_FIELDS[2] || requiredFields[2];
-    const valid = await form.trigger(fieldsToValidate);
+    const valid = await form.trigger(STEP_FIELDS[2], { shouldFocus: true });
     if (!valid) {
       toast.error("Please fill all required fields correctly before proceeding.");
       return;
@@ -66,12 +65,13 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
   };
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+    <>
+      <div className="grid grid-cols-1 gap-5 @xl/form:grid-cols-2 @4xl/form:grid-cols-3 @4xl/form:gap-6">
         <SearchableSelect
           control={control}
           name="qualificationId"
           label="Qualification"
+          rules={validationRules.requiredId("Qualification")}
           options={qualifications}
           labelKey="qualification_name"
           valueKey="id"
@@ -83,6 +83,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
           control={control}
           name="departmentId"
           label="Department"
+          rules={validationRules.requiredId("Department")}
           options={departments}
           labelKey="department_name"
           valueKey="id"
@@ -92,6 +93,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <SelectField
           label="Available Days"
+          rules={validationRules.requiredId("Available Days")}
           name="availableDayId"
           control={control}
           options={availableDays}
@@ -103,6 +105,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <SelectField
           label="Preferred Shift Time"
+          rules={validationRules.requiredId("Preferred Shift Time")}
           name="shiftTimeId"
           control={control}
           options={shiftTimes}
@@ -114,10 +117,9 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
 
         <NumberField
           label="Total Experience (Years)"
-          maxLength={4}
           allowDecimal
           maxWholeDigits={2}
-          maxDecimals={1}
+          maxDecimals={2}
           register={register("experience", {
             ...validationRules.experienceYears("Experience"),
             onBlur: (e) => {
@@ -125,7 +127,7 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
               form.setValue("experience", val, { shouldValidate: true, shouldDirty: true });
             },
           })}
-          placeholder="Enter your experience (e.g. 5 or 2.5)"
+          placeholder="Enter your experience (e.g. 5 or 12.34)"
           error={errors.experience}
         />
 
@@ -225,6 +227,6 @@ export const ProfessionalDetailsStep: React.FC<ProfessionalDetailsStepProps> = (
           </Button>
         </div>
       </div>
-    </div>
+    </>
   );
 };

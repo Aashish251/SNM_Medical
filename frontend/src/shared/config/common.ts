@@ -22,7 +22,7 @@ import type { IconType } from "react-icons";
 import { FaFacebook, FaTwitter, FaInstagram, FaYoutube } from "react-icons/fa";
 import { LuStethoscope } from "react-icons/lu";
 import { MdAppRegistration, MdOutlineWaterDrop } from "react-icons/md";
-import { City, FormValues } from "@shared/types/CommonType";
+import type { FormValues } from "@shared/types/CommonType";
 
 export type FooterService = {
   title: string;
@@ -31,12 +31,7 @@ export type FooterService = {
   icon?: IconType;
 };
 
-export const handleNavigate = (
-  href: string,
-  authUserType: string,
-  loggedInUserId: string
-) => {
-  // console.log("href: ",href, authUserType, loggedInUserId, SNM_NAV_ADMIN_UPDATE_PROFILE_LINK,SNM_ADMIN_USERTYPE);
+export const handleNavigate = (href: string, authUserType?: string) => {
   if (
     href == SNM_NAV_ADMIN_UPDATE_PROFILE_LINK &&
     SNM_ADMIN_USERTYPE === authUserType

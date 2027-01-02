@@ -39,7 +39,7 @@ const SINGULAR_TITLE: Record<MasterModule, string> = {
   state: "State",
   qualification: "Qualification",
   department: "Department",
-  sewalocation: "Location",
+  sewalocation: "Seva Location",
   availableday: "Availability",
   shifttime: "Shift Time",
 };
@@ -340,7 +340,9 @@ export function MasterTablePage({
   const config: EntityListModuleConfig<MasterRow> = {
     title,
     description,
-    searchPlaceholder: `Filter ${title.toLowerCase()} by name…`,
+    searchPlaceholder: module === "sewalocation"
+      ? "Filter Seva Locations by name…"
+      : `Filter ${title.toLowerCase()} by name…`,
     searchKey: "value",
     ...(module === "state" || module === "qualification" || module === "department" || module === "availableday"
       ? { searchTransform: (value: string) => value.replace(/[^A-Za-z\s]/g, "") }

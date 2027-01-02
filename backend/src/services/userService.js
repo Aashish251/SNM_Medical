@@ -82,10 +82,16 @@ exports.getUserProfile = async (userId) => {
       throw new Error('User not found');
     }
 
-    const user = users[0];
+    // Stored procedure versions use both SQL column names and camel-case aliases.
+    const user = Object.fromEntries(Object.entries(users[0]).map(([key, value]) => [
+      key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase(), value,
+    ]));
 
     // DOB handling - safe parse
     const rawDob = user.dob || user.date_of_birth || null;
+    const dobText = rawDob instanceof Date && Number.isFinite(rawDob.getTime())
+      ? [rawDob.getFullYear(), String(rawDob.getMonth() + 1).padStart(2, '0'), String(rawDob.getDate()).padStart(2, '0')].join('-')
+      : String(rawDob ?? '').slice(0, 10);
     let birthDate = null;
     let age = null;
 
@@ -125,18 +131,18 @@ exports.getUserProfile = async (userId) => {
       userType: user.user_type || "ms",
       loginId: user.login_id || "",
       title: user.title || "Mr",
-      fullName: user.full_name || "",
+      fullName: user.full_name || user.name || "",
       email: user.email || "",
       mobileNo: user.mobile_no || "",
       password: "", // never return real password
       confirmPassword: "",
 
       // date fields
-      dateOfBirth: birthDate ? birthDate.toISOString().split("T")[0] : "",
+      dateOfBirth: birthDate ? (/^\d{4}-\d{2}-\d{2}$/.test(dobText) ? dobText : birthDate.toISOString().split("T")[0]) : "",
       age: age === null ? null : age,
 
       // numeric gender as in form: 1/2/3
-      gender: user.gender == null ? null : toInt(user.gender, 1),
+      gender: ({ male: 1, female: 2, other: 3 })[String(user.gender).trim().toLowerCase()] ?? toInt(user.gender, null),
 
       // address & ids
       address: user.address || "",
@@ -146,8 +152,8 @@ exports.getUserProfile = async (userId) => {
       departmentId: toInt(user.department_id, 0),
 
       // day/shift/sewa
-      availableDayId: toInt(user.available_day_id, 1),
-      shiftTimeId: toInt(user.shifttime_id, 1),
+      availableDayId: toInt(user.available_day_id, 0),
+      shiftTimeId: toInt(user.shifttime_id ?? user.shift_time_id, 0),
 
       // flags (ensure numeric 0/1)
       isPresent: toInt(user.is_present, 0),
@@ -157,30 +163,25 @@ exports.getUserProfile = async (userId) => {
 
       // other fields
       remark: user.remark || "",
-      experience: user.total_exp || 0,
-      lastSewa: user.prev_sewa_perform || "",
-      recommendedBy: user.recom_by || "",
+      experience: user.total_exp ?? user.experience ?? 0,
+      lastSewa: user.prev_sewa_perform || user.last_sewa || "",
+      recommendedBy: user.recom_by || user.recommended_by || "",
       samagamHeldIn: user.samagam_held_in || "",
 
       isDeleted: toInt(user.is_deleted, 0),
       isApproved: toInt(user.is_approved, 0),
 
-      favoriteFood: user.favorite_food || "",
-      childhoodNickname: user.childhood_nickname || "",
-      motherMaidenName: user.mother_maiden_name || "",
-      hobbies: user.hobbies || "",
+      certificate: (user.certificate_doc_path || user.certificate) ? `/api/files/view?regId=${encodeURIComponent(userId)}` : "",
+      profileImage: user.profile_img_path || user.profile_image || "",
 
-      certificate: user.certificate_doc_path || "",
-      profileImage: user.profile_img_path || "",
-
-      joinedDate: user.created_datetime || null,
+      joinedDate: user.created_datetime || user.joined_date || null,
       updatedDate: user.updated_datetime || null,
 
       // computed / display names (extra fields)
       qualificationName: user.qualification_name || "",
       departmentName: user.department_name || "",
       sewaLocationName: user.sewalocation_name || "",
-      shiftTime: user.shifttime || "",
+      shiftTime: user.shifttime || user.shift_time || "",
       availableDay: user.available_day || "",
       cityName: user.city_name || "",
       stateName: user.state_name || "",
@@ -233,12 +234,11 @@ exports.updateUserProfile = async (regId, data) => {
     } = data;
 
     let parsedExp = null;
-    if (experience !== undefined && experience !== null && experience !== "") {
-      const numExp = parseFloat(experience);
-      if (isNaN(numExp) || numExp < 0 || numExp > 60) {
-        throw new Error("Enter experience between 0 and 50 years");
-      }
-      parsedExp = Math.round(numExp * 10) / 10;
+    if (!validators.experience(experience)) {
+      throw new Error("Enter experience between 0 and 60 years, with up to two decimal places");
+    }
+    if (experience != null && String(experience).trim() !== "") {
+      parsedExp = Number(experience);
     }
 
     // Fetch existing user data to preserve unchanged fields
@@ -364,15 +364,15 @@ exports.updateUserProfile = async (regId, data) => {
         existingUser.pass_entry,          // p_pass_entry (no change)
         existingUser.sewa_location_id,    // p_sewa_location_id (no change)
         normalize(remark) ?? existingUser.remark,
-        parsedExp !== null ? parsedExp : (existingUser.total_exp ? parseFloat(existingUser.total_exp) : null),
+        parsedExp ?? existingUser.total_exp ?? null,
         normalize(lastSewa) ?? existingUser.prev_sewa_perform,
         normalize(recommendedBy) ?? existingUser.recom_by,
         samagamHeldIn !== undefined ? normalize(samagamHeldIn) : existingUser.samagam_held_in,
         existingUser.is_deleted,          // p_is_deleted (no change)
-        favoriteFood !== undefined ? normalize(favoriteFood) : existingUser.favorite_food,
-        childhoodNickname !== undefined ? normalize(childhoodNickname) : existingUser.childhood_nickname,
-        motherMaidenName !== undefined ? normalize(motherMaidenName) : existingUser.mother_maiden_name,
-        hobbies !== undefined ? normalize(hobbies) : existingUser.hobbies,
+        favoriteFood?.trim() || existingUser.favorite_food,
+        childhoodNickname?.trim() || existingUser.childhood_nickname,
+        motherMaidenName?.trim() || existingUser.mother_maiden_name,
+        hobbies?.trim() || existingUser.hobbies,
         existingUser.is_approved,         // p_is_approved (don't change here)
       ]
     );

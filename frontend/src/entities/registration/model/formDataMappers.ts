@@ -40,11 +40,11 @@ function createProfileFormData(data: FormValues, options: ProfileFormDataOptions
   formData.append("cityId", String(data.cityId || ""));
   formData.append("departmentId", String(data.departmentId || ""));
   formData.append("qualificationId", String(data.qualificationId || ""));
-  formData.append("title", data.title || "Mr");
+  formData.append("title", data.title || (options.includeCredentials ? "" : "Mr"));
   formData.append("age", String(data.age || 0));
   formData.append("shiftTimeId", data.shiftTimeId || "");
   formData.append("availableDayId", data.availableDayId || "");
-  formData.append("gender", data.gender || "Male");
+  formData.append("gender", data.gender || (options.includeCredentials ? "" : "Male"));
   formData.append("userType", data.userType || "ms");
   formData.append("experience", String(parseFloat(String(data.experience || 0)) || 0));
   formData.append("lastSewa", clean(data.lastSewa));
@@ -57,7 +57,7 @@ function createProfileFormData(data: FormValues, options: ProfileFormDataOptions
 
   if (options.includeCredentials) {
     formData.append("password", data.password);
-    formData.append("confirmPassword", data.confirmPassword || data.password);
+    formData.append("confirmPassword", data.confirmPassword || "");
   }
 
   if (options.includeRemark) {

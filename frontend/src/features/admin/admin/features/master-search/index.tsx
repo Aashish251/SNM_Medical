@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell } from "lucide-react";
 import { Header } from "@admin/components/layout/header";
 import { Main } from "@admin/components/layout/main";
 import { ProfileDropdown } from "@admin/components/profile-dropdown";
 import { Search } from "@admin/components/search";
 import { ThemeSwitch } from "@admin/components/theme-switch";
-import { Button } from "@admin/components/ui/button";
-import { ROUTE_ADMIN_DASHBOARD } from "@admin/constants/routePaths";
 import { normalizeApiError } from "@shared/api/errors";
 import { MasterSearchProvider } from "./components/master-search-provider";
 import { MasterSearchStats } from "./components/master-search-stats";
@@ -22,10 +18,14 @@ import {
   useAdminMasterSearchPagination,
 } from "./hooks/use-admin-master-search-filters";
 import { SELECT_NONE_VALUE } from "./constants";
-import { createDefaultSearchPayload } from "./lib/mappers";
+import { createDefaultSearchPayload, filterValuesToPayload } from "./lib/mappers";
 import type { MasterSearchFilterValues } from "./types";
 
+import { MasterSearchApi } from "@shared/services/masterSearchApi";
+import { useAppDispatch } from "@app/store/hooks";
+
 export function MasterSearch() {
+  const dispatch = useAppDispatch();
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
   const [hasSearched, setHasSearched] = useState(false);
 
@@ -42,14 +42,13 @@ export function MasterSearch() {
     form: filterForm,
     searchPayload,
     setSearchPayload,
-    onAdvancedSearch,
     resetFilters,
     departmentOptions,
     qualificationOptions,
     sewaLocationOptions,
     stateOptions,
     cityOptions,
-  } = useAdminMasterSearchFilters(pageLimit, sortState);
+  } = useAdminMasterSearchFilters(pageLimit);
 
   const selectedIds = useMemo(
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
@@ -58,6 +57,7 @@ export function MasterSearch() {
 
   const {
     users,
+    statistics,
     totalRecords,
     isFetching,
     isError,
@@ -89,20 +89,12 @@ export function MasterSearch() {
       (values.isPresent && values.isPresent !== SELECT_NONE_VALUE)
     );
 
-    if (!hasParams) {
-      // When no search parameters entered: load new registration data to top of grid
-      setSortState({ column: "regId", direction: "DESC" });
-      setSearchPayload({
-        ...createDefaultSearchPayload(pageLimit),
-        sortBy: "regId",
-        sortOrder: "DESC",
-        page: 1,
-        limit: pageLimit,
-      });
-    } else {
-      onAdvancedSearch(values);
-    }
-
+    const payload = hasParams
+      ? filterValuesToPayload(values, pageLimit, sortState.column, sortState.direction)
+      : { ...createDefaultSearchPayload(pageLimit), sortBy: "regId", sortOrder: "DESC" as const };
+    if (!hasParams) setSortState({ column: "regId", direction: "DESC" });
+    setSearchPayload(payload);
+    void dispatch(MasterSearchApi.endpoints.masterSearch.initiate(payload, { subscribe: false, forceRefetch: true }));
     setHasSearched(true);
     setCurrentPage(1);
     setRowSelection({});
@@ -115,29 +107,6 @@ export function MasterSearch() {
     setRowSelection({});
     setSortState({ column: "regId", direction: "DESC" });
   };
-
-  // Calculate dynamic stat counts
-  const { activeCount, pendingCount } = useMemo(() => {
-    if (!users.length) return { activeCount: 0, pendingCount: 0 };
-    const approvedInPage = users.filter(
-      (u) =>
-        u.status === "approved" ||
-        u.isApproved === 1 ||
-        u.isApproved === ("1" as unknown)
-    ).length;
-
-    const ratio = approvedInPage / users.length;
-    const active =
-      totalRecords <= users.length
-        ? approvedInPage
-        : Math.round(totalRecords * ratio);
-    const pending = Math.max(0, totalRecords - active);
-
-    return {
-      activeCount: active,
-      pendingCount: pending,
-    };
-  }, [users, totalRecords]);
 
   useEffect(() => {
     if (!hasSearched) return;
@@ -184,40 +153,18 @@ export function MasterSearch() {
       </Header>
 
       {/* Main Content Area */}
-      <Main hideBreadcrumbs className="flex flex-1 flex-col gap-5 p-4 sm:p-6 lg:p-7">
-        {/* Breadcrumb & Page Header */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <Link
-              to={ROUTE_ADMIN_DASHBOARD}
-              className="hover:text-slate-700 dark:hover:text-slate-200"
-            >
-              Admin
-            </Link>
-            <span>/</span>
-            <span className="text-blue-600 font-semibold dark:text-blue-400">
-              Master Search
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Master Search
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Search, filter and manage all registered users in one place.
-              </p>
-            </div>
-          </div>
+      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Master Search
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Search, filter and manage all registered users in one place.
+          </p>
         </div>
 
         {/* 1. Stat Summary Cards & Quote Banner */}
-        <MasterSearchStats
-          totalUsers={hasSearched ? totalRecords : 0}
-          activeUsers={hasSearched ? activeCount : 0}
-          pendingUsers={hasSearched ? pendingCount : 0}
-        />
+        <MasterSearchStats statistics={statistics} hasSearched={hasSearched} />
 
         {/* 2. Inline Collapsible "Filter User" Card */}
         <MasterSearchFilterCard
@@ -275,11 +222,7 @@ export function MasterSearch() {
         {/* Fallback dialogs for modal triggers if invoked via shortcuts */}
         <MasterSearchDialogs
           filterForm={filterForm}
-          onFilterSubmit={(values) => {
-            onAdvancedSearch(values);
-            setCurrentPage(1);
-            setRowSelection({});
-          }}
+          onFilterSubmit={handleSearchSubmit}
           isFetching={isFetching}
           departmentOptions={departmentOptions}
           qualificationOptions={qualificationOptions}

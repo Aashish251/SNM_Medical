@@ -4,11 +4,7 @@ import { QuickActionCard } from "./quick-action-card";
 import { RecentActivityCard } from "./recent-activity-card";
 import { SectionHeader } from "./section-header";
 import { StaffOverviewCard } from "./staff-overview-card";
-import {
-  departmentStaff as defaultDepartmentStaff,
-  quickActions,
-  recentActivities as defaultRecentActivities,
-} from "../data/dashboard-data";
+import { quickActions } from "../data/dashboard-data";
 import type {
   AdminDashboardSummary,
   DashboardStatsData,
@@ -17,6 +13,7 @@ import type {
 } from "../services/dashboardApi";
 import type { RecentActivityItem } from "./recent-activity-card";
 import {
+  Activity,
   ClipboardList,
   UserCheck,
   Ticket,
@@ -24,8 +21,6 @@ import {
   Droplets,
   HeartPulse,
 } from "lucide-react";
-import { imageMap } from "@shared/config/imageMap";
-import { DEFAULT_PROFILE_IMAGE } from "@assets/index";
 
 interface DashboardOverviewTabProps {
   summary?: AdminDashboardSummary | null;
@@ -33,6 +28,7 @@ interface DashboardOverviewTabProps {
   recentPatients?: PatientRegistrationItem[] | null;
   bloodDrives?: BloodDriveItem[] | null;
   isLoading?: boolean;
+  healthDrives?: number;
 }
 
 export function DashboardOverviewTab({
@@ -41,6 +37,7 @@ export function DashboardOverviewTab({
   recentPatients,
   bloodDrives,
   isLoading = false,
+  healthDrives,
 }: DashboardOverviewTabProps) {
   // 1. Resolve department stats list
   const apiDeptStats = dashboardStats?.departmentStats || dashboardStats?.stats;
@@ -57,32 +54,20 @@ export function DashboardOverviewTab({
           title: dept.title,
           value: val,
           color: dept.color || "#3B82F6",
-          image: imageMap[dept.title] || DEFAULT_PROFILE_IMAGE,
           percentage: pct,
         };
       });
     }
-    const defaultTotal = defaultDepartmentStaff.reduce(
-      (sum, d) => sum + d.value,
-      0
-    );
-    return defaultDepartmentStaff.map((dept) => ({
-      ...dept,
-      percentage: defaultTotal > 0 ? Math.round((dept.value / defaultTotal) * 100) : 0,
-    }));
+    return [];
   }, [apiDeptStats]);
 
   // 2. Resolve summary KPI stats
-  const totalUsers = summary?.totalUsers ?? dashboardStats?.totalUsers ?? 1248;
-  const presentUsers = summary?.presentUsers ?? 38;
-  const usersWithPass = summary?.usersWithPass ?? 42;
-  const totalStaffCount =
-    summary?.medicalStaff ??
-    departments.reduce((sum, d) => sum + d.value, 0);
-  const totalBloodDrives = bloodDrives?.length ?? 12;
-
-  const presentPercentage =
-    totalUsers > 0 ? Math.round((presentUsers / totalUsers) * 100) : 0;
+  const unavailable = isLoading ? "Loading..." : "Unavailable";
+  const totalUsers = summary?.totalUsers ?? dashboardStats?.totalUsers ?? unavailable;
+  const presentUsers = summary?.presentUsers ?? unavailable;
+  const usersWithPass = summary?.usersWithPass ?? unavailable;
+  const totalStaffCount = summary?.medicalStaff ?? unavailable;
+  const totalBloodDrives = bloodDrives?.length ?? unavailable;
 
   // 3. Resolve recent activities (prefer live patient registrations)
   const activities: RecentActivityItem[] = React.useMemo(() => {
@@ -90,13 +75,13 @@ export function DashboardOverviewTab({
       const patientItems: RecentActivityItem[] = recentPatients
         .slice(0, 5)
         .map((p) => {
-          let formattedTime = "Recently";
-          if (p.date) {
+          let formattedTime = "Date unavailable";
+          if (p.date && Number.isFinite(Date.parse(p.date))) {
             formattedTime = new Intl.DateTimeFormat("en-US", {
               month: "short",
               day: "numeric",
             }).format(new Date(p.date));
-          } else if (p.createdAt) {
+          } else if (p.createdAt && Number.isFinite(Date.parse(p.createdAt))) {
             formattedTime = new Intl.DateTimeFormat("en-US", {
               month: "short",
               day: "numeric",
@@ -107,8 +92,8 @@ export function DashboardOverviewTab({
 
           const details = [
             `Reg #${p.regnNo}`,
-            p.disease || "OPD Consultation",
-            p.age ? `${p.age} yrs` : null,
+            p.disease,
+            p.age != null ? `${p.age} yrs` : null,
           ]
             .filter(Boolean)
             .join(" • ");
@@ -125,125 +110,111 @@ export function DashboardOverviewTab({
           };
         });
 
-      // If we have fewer than 4 patient items, pad with default administrative events
-      if (patientItems.length < 4) {
-        return [...patientItems, ...defaultRecentActivities.slice(0, 4 - patientItems.length)];
-      }
       return patientItems;
     }
-    return defaultRecentActivities;
+    return [];
   }, [recentPatients]);
 
   return (
-    <div className="space-y-6">
-      {/* Summary KPI Statistics */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <SectionHeader
-            title="Summary Statistics"
-            description="Live overview of registrations, attendance, passes, and healthcare campaigns."
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-5 @3xl/content:space-y-6">
+      <section className="space-y-3">
+        <SectionHeader title="Summary Statistics" />
+        <div className="grid grid-cols-2 gap-3 @xl/content:grid-cols-3 @3xl/content:gap-4 @6xl/content:grid-cols-6">
           <DashboardStatCard
             label="Total Registrations"
             value={totalUsers}
             icon={ClipboardList}
             color="#2563EB"
-            badge="Enrolled"
-            change="+12% from last month"
-            trend="up"
+            description="All enrolled users"
           />
           <DashboardStatCard
             label="Present on Duty"
             value={presentUsers}
             icon={UserCheck}
             color="#059669"
-            badge={`${presentPercentage}% active`}
-            change="Verified presence today"
-            trend="up"
+            description="Verified today"
           />
           <DashboardStatCard
-            label="Pass Entry Issued"
+            label="Passes Issued"
             value={usersWithPass}
             icon={Ticket}
             color="#7C3AED"
-            badge="Gate Ready"
-            change="Active passes authorized"
+            description="Active gate passes"
           />
           <DashboardStatCard
-            label="Active Medical Staff"
+            label="Medical Staff"
             value={totalStaffCount}
             icon={Stethoscope}
             color="#0EA5E9"
-            change={`Across ${departments.length} departments`}
+            description="Approved and pending"
           />
           <DashboardStatCard
-            label="Blood Donation Camps"
+            label="Blood Drives"
             value={totalBloodDrives}
             icon={Droplets}
             color="#EF4444"
-            badge="Camps"
-            change="Scheduled & completed"
+            description="Scheduled and held"
           />
           <DashboardStatCard
-            label="Health Checkups"
-            value={24}
+            label="Health Camps"
+            value={healthDrives ?? unavailable}
             icon={HeartPulse}
             color="#10B981"
-            badge="Outreach"
-            change="Community camps held"
+            description="All recorded camps"
           />
         </div>
       </section>
 
-      {/* Department Staff Information */}
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionHeader
-          title="Staff Information"
-          description="Department-wise active staff count across Medical Seva units."
+          title="Registrations by Department"
+          action={departments.length > 0 && (
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              Share of assigned registrations across {departments.length} {departments.length === 1 ? "department" : "departments"}
+            </span>
+          )}
         />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {departments.map((dept) => (
-            <StaffOverviewCard
-              key={dept.title}
-              title={dept.title}
-              value={dept.value}
-              color={dept.color}
-              image={dept.image}
-              percentage={dept.percentage}
-            />
+        {departments.length ? (
+          <div className="grid grid-cols-2 gap-3 @2xl/content:grid-cols-3 @3xl/content:gap-4 @4xl/content:grid-cols-4 @6xl/content:grid-cols-6">
+            {departments.map(dept => <StaffOverviewCard key={dept.title} {...dept} />)}
+          </div>
+        ) : (
+          <p className="rounded-xl border bg-card p-3 text-sm text-slate-600 dark:text-slate-300">
+            {isLoading ? "Loading departments..." : apiDeptStats ? "No department assignments." : "Department data unavailable."}
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <SectionHeader title="Quick Actions" />
+        <div className="grid gap-3 @xl/content:grid-cols-2 @3xl/content:gap-4 @5xl/content:grid-cols-4">
+          {quickActions.map((action) => (
+            <QuickActionCard key={action.id} {...action} />
           ))}
         </div>
       </section>
 
-      {/* Recent Activities & Quick Actions */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-4">
-          <SectionHeader
-            title="Recent Activity"
-            description="Live feed of recent patient consultations and key administrative events."
-          />
-          <div className="space-y-2.5">
-            {activities.map((activity) => (
-              <RecentActivityCard key={activity.id} activity={activity} />
-            ))}
+      <section aria-label="Recent Activity">
+        {activities.length ? (
+          <div className="space-y-3">
+            <SectionHeader title="Recent Activity" />
+            <div className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+              {activities.map((activity) => (
+                <RecentActivityCard key={activity.id} activity={activity} />
+              ))}
+            </div>
           </div>
-        </section>
-
-        <section className="space-y-4">
-          <SectionHeader
-            title="Quick Actions"
-            description="Direct shortcuts to common medical operations and registry records."
-          />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {quickActions.map((action) => (
-              <QuickActionCard key={action.id} {...action} />
-            ))}
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-3">
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <Activity aria-hidden className="size-6 text-brand-primary" /> Recent Activity
+            </h2>
+            <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+              {isLoading ? "Loading visits..." : recentPatients ? "No recent patient visits." : "Patient activity unavailable."}
+            </p>
           </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -118,6 +118,8 @@ export function MasterSearchSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={placeholder}
+          title={selectedOption?.label ?? placeholder}
           disabled={disabled}
           className={cn(
             "h-9.5 w-full justify-between rounded-lg border-slate-200 bg-white px-3 text-xs font-normal shadow-none transition-colors hover:bg-slate-50 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/80",

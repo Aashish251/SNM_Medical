@@ -10,12 +10,12 @@ export type Patient = {
   email: string;
   address: string;
   guardianName: string;
-  age: number;
-  gender: PatientGender;
+  age: number | null;
+  gender: PatientGender | null;
   disease: string;
   registrationDate: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | null;
+  updatedAt: Date | null;
 };
 
 export function mapApiPatientToPatient(item: PatientApiItem): Patient {
@@ -36,11 +36,11 @@ export function mapApiPatientToPatient(item: PatientApiItem): Patient {
     email: item.email || "",
     address: item.address || "",
     guardianName: item.guardianName || "",
-    age: Number(item.age) || 0,
-    gender: genderMap[item.gender] || (item.gender as PatientGender) || "Male",
+    age: item.age == null || String(item.age).trim() === "" || !Number.isFinite(Number(item.age)) ? null : Number(item.age),
+    gender: genderMap[item.gender ?? ""] ?? null,
     disease: item.disease || "",
-    registrationDate: item.date || (item.createdAt ? item.createdAt.split("T")[0] : ""),
-    createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-    updatedAt: item.updatedAt ? new Date(item.updatedAt) : new Date(),
+    registrationDate: item.date || "",
+    createdAt: item.createdAt ? new Date(item.createdAt) : null,
+    updatedAt: item.updatedAt ? new Date(item.updatedAt) : null,
   };
 }
