@@ -65,11 +65,11 @@ test.each([
 
 test('duty chart CSV preserves numeric indexes and treats formula-like text as text', async () => {
   const duty = require('../services/dutyChartService');
-  const chart = { department: 'Test', year: 2026, entries: [{ name: 'Staff, A', contact: '+1234', shift: 'Day' }] };
+  const chart = { department: 'Test', year: 2026, entries: [{ name: 'Staff, A', contact: '+1234', sewaLocation: '=Clinic', shift: 'Day' }] };
   const lookup = jest.spyOn(duty, 'getChartById').mockResolvedValue(chart);
   try {
     const { content } = await duty.exportChart('fixture');
-    expect(content.split('\n')[1]).toBe(`"1","Staff, A","'+1234","Day"`);
+    expect(content.split('\n')[1]).toBe(`"1","Staff, A","'+1234","'=Clinic","Day"`);
   } finally { lookup.mockRestore(); }
 });
 

@@ -12,15 +12,13 @@ import { dutyChartPrintDocument } from "../dutyChartPrint";
 
 interface DutyChartExportActionsProps {
   table: Table<DutyChartEntry>;
-  entries: DutyChartEntry[];
 }
 
 export function DutyChartExportActions({
   table,
-  entries,
 }: DutyChartExportActionsProps) {
   const getSelectedOrFilteredItems = () => {
-    const selected = table.getSelectedRowModel().rows;
+    const selected = table.getFilteredSelectedRowModel().rows;
     const rows = selected.length ? selected : table.getFilteredRowModel().rows;
     return rows.map((row) => row.original);
   };
@@ -36,8 +34,7 @@ export function DutyChartExportActions({
   };
 
   const handleExportExcel = () => {
-    const visible = getSelectedOrFilteredItems();
-    const items = visible.length ? visible : entries;
+    const items = getSelectedOrFilteredItems();
     if (!items.length) {
       toast.error("No duties available to export");
       return;
@@ -50,6 +47,7 @@ export function DutyChartExportActions({
         <td>${index + 1}</td>
         <td>${escapeReportHtml(item.name || "")}</td>
         <td>${escapeReportHtml(item.department || "")}</td>
+        <td>${escapeReportHtml(item.sewaLocation)}</td>
         <td>${escapeReportHtml(item.date || "")}</td>
         <td>${escapeReportHtml(item.shift || "")}</td>
         <td>${escapeReportHtml(item.contact || "")}</td>
@@ -65,6 +63,7 @@ export function DutyChartExportActions({
             <th>Sr. No.</th>
             <th>Staff Name</th>
             <th>Department</th>
+            <th>Seva Location</th>
             <th>Date</th>
             <th>Shift</th>
             <th>Contact Number</th>
@@ -78,8 +77,11 @@ export function DutyChartExportActions({
     `;
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportHtmlToExcel(`Duty_Chart_${dateStr}.xls`, "DUTY CHART LIST", content);
-    toast.success("Duty chart exported to Excel successfully");
+    toast.promise(exportHtmlToExcel(`Duty_Chart_${dateStr}.xlsx`, "DUTY CHART LIST", content), {
+      loading: "Preparing duty chart…",
+      success: "Duty chart exported to Excel successfully",
+      error: "Could not export the duty chart. Please try again.",
+    });
   };
 
   return (

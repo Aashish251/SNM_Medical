@@ -248,11 +248,11 @@ export function Users() {
                   <CardTitle className="text-xl sm:text-2xl font-bold mt-2">
                     {STEPS[currentStep - 1]?.title} Details
                   </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm mt-1">
-                    {currentStep === 1 && "Fill in the candidate's personal and demographic information."}
-                    {currentStep === 2 && "Enter qualifications, department, availability, and experience."}
-                    {currentStep === 3 && "Configure security questions, password, and administrative remarks."}
-                  </CardDescription>
+                  {currentStep === 3 && (
+                    <CardDescription className="text-xs sm:text-sm mt-1">
+                      Configure security questions, password, and administrative remarks.
+                    </CardDescription>
+                  )}
                 </div>
               </div>
             </CardHeader>

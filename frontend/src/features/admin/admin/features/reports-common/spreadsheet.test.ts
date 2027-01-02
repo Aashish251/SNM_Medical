@@ -1,16 +1,20 @@
 import { expect, it } from "vitest";
+import ExcelJS from "exceljs";
 import { csvCell } from "./reportExportUtils";
 import { createSpreadsheet } from "./spreadsheet";
 
-it("preserves report headings, merged cells, text and numeric totals", () => {
-  const data = createSpreadsheet("<h3>A &amp; B</h3><table><tr><th colspan=2>Visits</th></tr><tr><td>001</td><td>12</td></tr></table>");
-  const xml = new DOMParser().parseFromString(data, "application/xml");
-  expect(xml.querySelector("parsererror")).toBeNull();
-  expect(xml.getElementsByTagName("Row")).toHaveLength(3);
-  const cells = Array.from(xml.getElementsByTagName("Data"));
-  expect(cells.map((node) => node.textContent)).toEqual(["A & B", "Visits", "001", "12"]);
-  expect(cells.map((node) => node.getAttribute("ss:Type"))).toEqual(["String", "String", "String", "Number"]);
-  expect(xml.getElementsByTagName("Cell")[1].getAttribute("ss:MergeAcross")).toBe("1");
+it("round-trips XLSX headings, merged cells, text and numeric totals", async () => {
+  const data = await createSpreadsheet(`<h3>A &amp; B</h3><table><tr><th colspan="2">Visits</th></tr>
+    <tr><td>001</td><td>12</td></tr><tr><td>=A1</td><td>9876543210</td></tr></table>`);
+  const workbook = await new ExcelJS.Workbook().xlsx.load(data);
+  const sheet = workbook.getWorksheet("Report")!;
+  expect(sheet.getCell("A1").value).toBe("A & B");
+  expect(sheet.getCell("B2").master.address).toBe("A2");
+  expect(sheet.getCell("A2").value).toBe("Visits");
+  expect(sheet.getCell("A3").value).toBe("001");
+  expect(sheet.getCell("B3").value).toBe(12);
+  expect(sheet.getCell("A4").value).toBe("=A1");
+  expect(sheet.getCell("B4").value).toBe("9876543210");
 });
 
 it("quotes CSV text safely while preserving typed numbers", () => {

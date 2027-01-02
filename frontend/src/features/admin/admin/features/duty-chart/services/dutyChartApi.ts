@@ -5,6 +5,8 @@ export interface DutyChartEntry {
   chartId: number;
   entryId: number;
   regId?: number | null;
+  sewaLocationId: number | null;
+  sewaLocation: string;
   title: string;
   department: string;
   date: string;
@@ -26,17 +28,13 @@ export interface DutyChartListResponse {
   };
 }
 
-export interface CreateEntryPayload {
+export interface CreateEntryPayload extends UpdateEntryPayload {
   department: string;
   date: string;
-  name: string;
-  contact: string;
-  shift: string;
-  status?: string;
-  regId?: number | null;
 }
 
 export interface UpdateEntryPayload {
+  sewaLocationId: number;
   name: string;
   contact: string;
   shift: string;

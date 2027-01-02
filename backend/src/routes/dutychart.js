@@ -123,6 +123,7 @@ router.put("/charts/:chartId", isAdmin,
        }
      }
      #swagger.responses[200] = { description: 'Duty chart updated successfully' }
+     #swagger.responses[409] = { description: 'Moving this chart would assign staff to conflicting Seva Locations' }
      #swagger.responses[400] = { description: 'Invalid duty chart data' }
      #swagger.responses[404] = { description: 'Duty chart not found' }
      #swagger.responses[500] = { description: 'Failed to update duty chart' }
@@ -171,11 +172,12 @@ router.post("/entries", isAdmin,
          $date: '2026-01-01',
          $name: 'Asha Sharma',
          $contact: '9876543210',
+         $sewaLocationId: 1,
          $shift: 'Morning (8.00 AM to 4.00 PM)'
        }
      }
      #swagger.responses[201] = { description: 'Duty chart entry saved successfully' }
-     #swagger.responses[409] = { description: 'No current Samagam is published' }
+     #swagger.responses[409] = { description: 'No current Samagam is published or the staff member has a duty at another location for this date and shift' }
      #swagger.responses[400] = { description: 'Invalid duty chart data' }
      #swagger.responses[500] = { description: 'Failed to save duty chart entry' }
   */
@@ -186,7 +188,7 @@ router.put("/charts/:chartId/entries/:entryId", isAdmin,
   /* #swagger.security = [{ "bearerAuth": [] }] */
   /* #swagger.tags = ['DutyChart']
      #swagger.summary = 'Update duty chart entry'
-     #swagger.description = 'Update name, contact number, shift, and status for a duty chart entry.'
+     #swagger.description = 'Update staff, Seva Location, shift and status for a duty chart entry.'
      #swagger.parameters['chartId'] = { in: 'path', type: 'integer', required: true, example: 1 }
      #swagger.parameters['entryId'] = { in: 'path', type: 'integer', required: true, example: 1 }
      #swagger.parameters['body'] = {
@@ -195,11 +197,13 @@ router.put("/charts/:chartId/entries/:entryId", isAdmin,
        schema: {
          $name: 'Asha Sharma',
          $contact: '9876543210',
+         $sewaLocationId: 1,
          $shift: 'Evening (4.00 PM to 10.00 PM)',
          $status: 'assigned'
        }
      }
      #swagger.responses[200] = { description: 'Duty chart entry updated successfully' }
+     #swagger.responses[409] = { description: 'The staff member has a duty at another location for this date and shift' }
      #swagger.responses[400] = { description: 'Invalid duty chart data' }
      #swagger.responses[404] = { description: 'Duty chart or entry not found' }
      #swagger.responses[500] = { description: 'Failed to update duty chart entry' }

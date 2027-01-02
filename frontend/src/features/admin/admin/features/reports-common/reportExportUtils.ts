@@ -52,7 +52,7 @@ function wrapReportHtml(title: string, content: string) {
 }
 
 export function exportHtmlToExcel(filename: string, title: string, content: string) {
-  downloadSpreadsheet(filename, content, title);
+  return downloadSpreadsheet(filename, content, title);
 }
 
 export function printReportHtml(title: string, content: string) {

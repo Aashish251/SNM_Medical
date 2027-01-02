@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FileSpreadsheet, Printer } from "lucide-react";
 import { useMatch } from "react-router-dom";
 import { ROUTE_ADMIN_BASE } from "@app/router/routePaths";
@@ -17,7 +17,7 @@ type ToolbarProps = {
   description: string;
   ready: boolean;
   onPrint: () => void;
-  onExport: () => void;
+  onExport: () => Promise<void>;
   printLabel?: string;
   exportLabel?: string;
   children?: ReactNode;
@@ -27,6 +27,20 @@ export function ReportToolbar({
   reportName, title, notice, description, ready, onPrint, onExport,
   printLabel = "Print Report", exportLabel = "Export to Excel", children,
 }: ToolbarProps) {
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
+  async function handleExport() {
+    setExporting(true);
+    setExportFailed(false);
+    try {
+      await onExport();
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div role="group" aria-label={reportName + " report controls"}
       className={cn("grid items-center gap-3 rounded-lg border border-border bg-muted/50 p-3 sm:p-4 print:block print:border-0 print:bg-transparent print:p-0",
@@ -41,9 +55,10 @@ export function ReportToolbar({
         <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={!ready} onClick={onPrint}>
           <Printer className="size-3.5" />{printLabel}
         </Button>
-        <Button type="button" size="sm" className="h-8 gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700" disabled={!ready} onClick={onExport}>
-          <FileSpreadsheet className="size-3.5" />{exportLabel}
+        <Button type="button" size="sm" className="h-8 gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700" disabled={!ready || exporting} onClick={() => void handleExport()}>
+          <FileSpreadsheet className="size-3.5" />{exporting ? "Preparing Excel…" : exportLabel}
         </Button>
+        {exportFailed && <p role="alert" className="text-sm text-destructive">Could not export the Excel file. Please try again.</p>}
       </div>
     </div>
   );

@@ -85,7 +85,7 @@ const getStoredDaily = (): StoredDaily | null => {
 };
 
 export function LiveDailyReport() {
-  const { title, ready, notice } = useSamagamReportTitle();
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterDepts } = useGetMasterRecordsQuery({
     module: "department",
     search: "",
@@ -313,7 +313,9 @@ export function LiveDailyReport() {
       ${format === "excel" && displayDate ? `<tr><th colspan="${locationColumns.length + 1}">Date: ${displayDate}</th></tr>` : ""}
       <tr><th>Department</th>${locationColumns.map((loc) => `<th>${escapeReportHtml(loc)}</th>`).join("")}</tr>
       </thead><tbody>${body || (format === "print" ? blankRow : "")}</tbody>
-      <tfoot><tr><td>TOTAL</td>${totals.map((total) => `<td>${total}</td>`).join("")}</tr></tfoot></table>`;
+      <tfoot><tr><td>TOTAL</td>${totals.map((total) => `<td>${total}</td>`).join("")}</tr>
+      ${format === "excel" ? `<tr class="total"><th colspan="${locationColumns.length}">Grand Total</th><td>${grandTotal}</td></tr>` : ""}
+      </tfoot></table>`;
   }
 
   const preparePrint = () => {
@@ -397,7 +399,7 @@ export function LiveDailyReport() {
         title={title}
         notice={notice}
         description="Department-wise daily footfall across dispensary locations."
-        ready={ready}
+        ready={reportReady}
         onPrint={preparePrint}
         onExport={exportToExcel}
       >

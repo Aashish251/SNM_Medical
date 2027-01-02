@@ -64,7 +64,7 @@ const EMPTY_DATES: string[] = [];
 const removePrintSheet = () => document.getElementById("master-print-sheet")?.remove();
 
 export function LiveMasterReport() {
-  const { title, ready, notice } = useSamagamReportTitle();
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterLocations } = useGetMasterRecordsQuery({
     module: "sewalocation",
     search: "",
@@ -455,9 +455,18 @@ export function LiveMasterReport() {
   }
 
   const exportToExcel = () => downloadSpreadsheet("Master_Report", reportTables(), title);
-  useEffect(() => removePrintSheet, []);
   useEffect(() => {
+    let previousTitle: string | undefined;
+    function finish() {
+      removePrintSheet();
+      if (previousTitle !== undefined) {
+        document.title = previousTitle;
+        previousTitle = undefined;
+      }
+    }
     function prepare() {
+      previousTitle ??= document.title;
+      document.title = "Master Report";
       removePrintSheet();
       const sheet = document.createElement("article");
       sheet.id = "master-print-sheet";
@@ -472,22 +481,28 @@ export function LiveMasterReport() {
       document.body.appendChild(sheet);
     }
     window.addEventListener("beforeprint", prepare);
-    window.addEventListener("afterprint", removePrintSheet);
+    window.addEventListener("afterprint", finish);
     return () => {
       window.removeEventListener("beforeprint", prepare);
-      window.removeEventListener("afterprint", removePrintSheet);
+      window.removeEventListener("afterprint", finish);
+      finish();
     };
   });
 
   return (
     <ReportLayout>
       <style>{`
-            @page { size: A4 landscape; margin: 10mm }
+            /* Leave no page margin for browser headers and footers. Inset the report itself. */
+            @page { size: A4 landscape; margin: 0 }
             @media screen { #master-print-sheet { display: none } }
             @media print {
               body:has(> #master-print-sheet) > :not(#master-print-sheet) { display: none !important }
               body { display: block !important; margin: 0 !important; padding: 0 !important }
-              #master-print-sheet { display: block !important; font: 10pt Arial, sans-serif; color: #182534; print-color-adjust: exact }
+              #master-print-sheet {
+                display: block !important; box-sizing: border-box; padding: 10mm;
+                -webkit-box-decoration-break: clone; box-decoration-break: clone;
+                font: 10pt Arial, sans-serif; color: #182534; print-color-adjust: exact
+              }
               #master-print-sheet h1 { margin: 0 0 4mm; text-align: center; font-size: 16pt; font-weight: bold; overflow-wrap: anywhere }
               #master-print-sheet h2 { margin: 3mm 0 2mm; font-size: 11pt; font-weight: bold; break-after: avoid }
               #master-print-sheet .tables { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 3mm }
@@ -508,7 +523,7 @@ export function LiveMasterReport() {
           title={title}
           notice={notice}
           description="Consolidated OPD and IPD footfall across dispensary centres and dates."
-          ready={ready}
+          ready={reportReady}
           onPrint={() => window.print()}
           onExport={exportToExcel}
         />

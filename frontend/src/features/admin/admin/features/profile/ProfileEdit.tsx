@@ -174,10 +174,10 @@ function FormField({
   className?: string;
 }) {
   return (
-    <div className={className}>
-      <Label className="text-[13px] text-muted-foreground mb-1.5">
+    <div className={`min-w-0 ${className ?? ""}`}>
+      <Label className="mb-1.5 gap-1 text-[13px] leading-5 text-foreground/80">
         {label}
-        {required && <span className="text-destructive ml-0.5">*</span>}
+        {required && <span className="text-destructive">*</span>}
       </Label>
       {children}
       {error && <p className="text-xs text-destructive mt-1">{error}</p>}
@@ -189,15 +189,17 @@ function FormField({
 /*  Loading skeleton                                                  */
 /* ------------------------------------------------------------------ */
 
+const editGrid = "grid min-w-0 grid-cols-1 items-start gap-4 @4xl/profile:grid-cols-[248px_minmax(0,1fr)] @4xl/profile:gap-5";
+
 function EditSkeleton() {
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-      <div className="space-y-5">
+    <div className={editGrid}>
+      <Skeleton className="h-64 w-full rounded-xl @4xl/profile:h-80" />
+      <div className="space-y-4 @4xl/profile:space-y-5">
         <Skeleton className="h-[300px] w-full rounded-xl" />
         <Skeleton className="h-[320px] w-full rounded-xl" />
         <Skeleton className="h-[160px] w-full rounded-xl" />
       </div>
-      <Skeleton className="h-[340px] w-full rounded-xl" />
     </div>
   );
 }
@@ -463,9 +465,9 @@ function ProfileEditForm({ userId }: { userId: string }) {
         <ProfileDropdown />
       </Header>
 
-      <Main className="flex flex-1 flex-col gap-4 sm:gap-6">
+      <Main className="@container/profile flex flex-1 flex-col gap-4 @3xl/content:gap-5">
         {/* ── Back + heading ─────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-4 @2xl/profile:flex-row @2xl/profile:items-center @2xl/profile:justify-between">
           <div>
             <Button
               variant="outline"
@@ -481,7 +483,7 @@ function ProfileEditForm({ userId }: { userId: string }) {
               Update your information to keep your profile up to date.
             </p>
           </div>
-          <div className="hidden md:block shrink-0 rounded-lg bg-primary/5 px-4 py-2.5 border border-primary/10">
+          <div className="hidden shrink-0 rounded-xl border border-primary/10 bg-primary/5 px-4 py-2.5 text-right @2xl/profile:block">
             <p className="text-[13px] italic text-muted-foreground leading-snug">
               &ldquo;Small changes make a big difference.&rdquo;
             </p>
@@ -498,22 +500,20 @@ function ProfileEditForm({ userId }: { userId: string }) {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)}>
-            <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-              {/* ======= LEFT: FORM SECTIONS ======= */}
-              <div className="space-y-5">
-                {/* Row 1: Photo + Personal Information */}
-                <div className="grid gap-5 md:grid-cols-[240px_1fr]">
-                  {/* ─── Profile Photo card ─── */}
-                  <Card className="py-0">
-                    <CardContent className="px-5 py-5 flex flex-col items-center">
-                      <div className="flex items-center gap-2 self-start mb-4">
-                        <Camera className="size-4 text-primary" />
-                        <h4 className="text-sm font-semibold">Profile Photo</h4>
-                      </div>
+            <div className={editGrid}>
+              <aside className="contents min-w-0 flex-col gap-4 @4xl/profile:flex">
+                {/* ─── Profile Photo card ─── */}
+                <Card className="py-0">
+                  <CardContent className="px-5 py-5 flex flex-col items-center">
+                    <div className="flex items-center gap-2 self-start mb-4">
+                      <Camera className="size-4 text-primary" />
+                      <h4 className="text-sm font-semibold">Profile Photo</h4>
+                    </div>
 
-                      <div className="relative mb-4">
-                        <Avatar className="size-[140px]">
-                          <AvatarImage src={currentAvatar} alt={displayName} />
+                    <div className="flex w-full flex-col items-center justify-center gap-4 @xs/profile:flex-row @4xl/profile:flex-col">
+                      <div className="relative shrink-0">
+                        <Avatar className="size-24 @4xl/profile:size-36">
+                          <AvatarImage src={currentAvatar} alt={displayName} className="object-cover" />
                           <AvatarFallback className="text-3xl font-bold bg-primary/10 text-primary">
                             {initials}
                           </AvatarFallback>
@@ -543,154 +543,206 @@ function ProfileEditForm({ userId }: { userId: string }) {
                         onChange={handleFileChange}
                       />
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5 mb-1"
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <Upload className="size-3.5" />
-                        Upload New Photo
-                      </Button>
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        JPG, PNG (Max 5MB)
+                      <div className="text-center">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-1.5 mb-1"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Upload className="size-3.5" />
+                          Upload New Photo
+                        </Button>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          JPG, PNG (Max 5MB)
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="order-last grid min-w-0 gap-4 @lg/profile:grid-cols-2 @4xl/profile:grid-cols-1">
+                  <Card className="py-0 bg-gradient-to-br from-primary/5 via-primary/2 to-transparent border-primary/10">
+                    <CardContent className="px-5 py-6 flex flex-col items-center text-center">
+                      <div className="flex items-center justify-center size-14 rounded-full bg-primary/10 mb-3">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="size-7 text-primary"
+                        >
+                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                          <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66" />
+                          <path d="m18 15-2-2" />
+                          <path d="m15 18-2-2" />
+                        </svg>
+                      </div>
+                      <h4 className="text-[15px] font-bold leading-snug">
+                        Keep Your Profile<br />Up to Date
+                      </h4>
+                      <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
+                        Your information helps us serve better and stay connected.
                       </p>
                     </CardContent>
                   </Card>
 
-                  {/* ─── Personal Information card ─── */}
                   <Card className="py-0">
-                    <CardContent className="px-5 py-5">
-                      <div className="flex items-center gap-2 mb-4">
-                        <User className="size-4 text-primary" />
-                        <h4 className="text-sm font-semibold">Personal Information</h4>
-                      </div>
+                    <CardContent className="px-5 py-4 space-y-3">
+                      {[
+                        "Accurate information improves communication",
+                        "Helps in better coordination",
+                        "Keeps your account secure",
+                        "Supports a stronger Medical Sewa community",
+                      ].map((text, i) => (
+                        <div key={i} className="flex items-start gap-2.5">
+                          <CircleCheck className="size-5 text-emerald-500 shrink-0 mt-0.5" />
+                          <p className="text-[12px] text-muted-foreground leading-snug">
+                            {text}
+                          </p>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              </aside>
 
-                      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                        <FormField label="Title" required error={errors.title?.message}>
-                          <Controller
-                            control={form.control}
-                            name="title"
-                            rules={validationRules.required("Title")}
-                            render={({ field }) => (
+              <div className="@container/fields min-w-0 space-y-4 @4xl/profile:space-y-5">
+                {/* ─── Personal Information card ─── */}
+                <Card className="py-0">
+                  <CardContent className="px-5 py-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <User className="size-4 text-primary" />
+                      <h4 className="text-sm font-semibold">Personal Information</h4>
+                    </div>
+                    <Separator className="mb-4 -mt-1" />
+
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <FormField label="Title" required error={errors.title?.message}>
+                        <Controller
+                          control={form.control}
+                          name="title"
+                          rules={validationRules.required("Title")}
+                          render={({ field }) => (
+                            <ProfileSelect
+                              value={field.value || ""}
+                              onValueChange={field.onChange}
+                            >
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select">
+                                  {getTitleLabel(field.value) || "Select"}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {DUMMY.titles.map((t) => (
+                                  <SelectItem key={t.value} value={t.value}>
+                                    {t.label}
+                                  </SelectItem>
+                                ))}
+                                {field.value &&
+                                  !DUMMY.titles.some((t) => t.value === field.value) && (
+                                    <SelectItem value={String(field.value)}>
+                                      {String(field.value)}
+                                    </SelectItem>
+                                  )}
+                              </SelectContent>
+                            </ProfileSelect>
+                          )}
+                        />
+                      </FormField>
+
+                      <FormField label="Full Name" required error={errors.fullName?.message}>
+                        <Input
+                          {...register("fullName", validationRules.fullName("Full name"))}
+                          placeholder="Full Name"
+                          aria-invalid={!!errors.fullName}
+                        />
+                      </FormField>
+
+                      <FormField label="Email" className="col-span-full" required error={errors.email?.message}>
+                        <Input
+                          {...register("email", validationRules.requiredEmail("Email"))}
+                          type="email"
+                          placeholder="Email"
+                          aria-invalid={!!errors.email}
+                        />
+                      </FormField>
+
+                      <FormField label="Mobile" required error={errors.mobileNo?.message}>
+                        <Input
+                          {...register("mobileNo", validationRules.mobileNumber)}
+                          placeholder="Mobile"
+                          aria-invalid={!!errors.mobileNo}
+                        />
+                      </FormField>
+
+                      <FormField label="Date of Birth" required error={errors.dateOfBirth?.message}>
+                        <Input
+                          {...register("dateOfBirth", validationRules.required("Date of Birth"))}
+                          type="date"
+                          max={new Date().toISOString().slice(0, 10)}
+                          aria-invalid={!!errors.dateOfBirth}
+                        />
+                      </FormField>
+
+                      <FormField label="Age">
+                        <Input
+                          {...register("age")}
+                          readOnly
+                          className="bg-muted/50"
+                        />
+                      </FormField>
+
+                      <FormField label="Gender" required error={errors.gender?.message}>
+                        <Controller
+                          control={form.control}
+                          name="gender"
+                          rules={validationRules.required("Gender")}
+                          render={({ field }) => {
+                            const normalizedVal =
+                              field.value === "1"
+                                ? "Male"
+                                : field.value === "2"
+                                ? "Female"
+                                : field.value === "3"
+                                ? "Other"
+                                : field.value || "";
+
+                            return (
                               <ProfileSelect
-                                value={field.value || ""}
+                                value={normalizedVal}
                                 onValueChange={field.onChange}
                               >
                                 <SelectTrigger className="w-full">
                                   <SelectValue placeholder="Select">
-                                    {getTitleLabel(field.value) || "Select"}
+                                    {getGenderLabel(normalizedVal) || "Select"}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {DUMMY.titles.map((t) => (
-                                    <SelectItem key={t.value} value={t.value}>
-                                      {t.label}
+                                  {DUMMY.genders.map((g) => (
+                                    <SelectItem key={g.value} value={g.value}>
+                                      {g.label}
                                     </SelectItem>
                                   ))}
-                                  {field.value &&
-                                    !DUMMY.titles.some((t) => t.value === field.value) && (
-                                      <SelectItem value={String(field.value)}>
-                                        {String(field.value)}
+                                  {normalizedVal &&
+                                    !DUMMY.genders.some((g) => g.value === normalizedVal) && (
+                                      <SelectItem value={normalizedVal}>
+                                        {normalizedVal}
                                       </SelectItem>
                                     )}
                                 </SelectContent>
                               </ProfileSelect>
-                            )}
-                          />
-                        </FormField>
-
-                        <FormField label="Full Name" required error={errors.fullName?.message}>
-                          <Input
-                            {...register("fullName", validationRules.fullName("Full name"))}
-                            placeholder="Full Name"
-                            aria-invalid={!!errors.fullName}
-                          />
-                        </FormField>
-
-                        <FormField label="Email" required error={errors.email?.message}>
-                          <Input
-                            {...register("email", validationRules.requiredEmail("Email"))}
-                            type="email"
-                            placeholder="Email"
-                            aria-invalid={!!errors.email}
-                          />
-                        </FormField>
-
-                        <FormField label="Mobile" required error={errors.mobileNo?.message}>
-                          <Input
-                            {...register("mobileNo", validationRules.mobileNumber)}
-                            placeholder="Mobile"
-                            aria-invalid={!!errors.mobileNo}
-                          />
-                        </FormField>
-
-                        <FormField label="Date of Birth" required error={errors.dateOfBirth?.message}>
-                          <Input
-                            {...register("dateOfBirth", validationRules.required("Date of Birth"))}
-                            type="date"
-                            max={new Date().toISOString().slice(0, 10)}
-                            aria-invalid={!!errors.dateOfBirth}
-                          />
-                        </FormField>
-
-                        <FormField label="Age">
-                          <Input
-                            {...register("age")}
-                            readOnly
-                            className="bg-muted/50"
-                          />
-                        </FormField>
-
-                        <FormField label="Gender" required error={errors.gender?.message}>
-                          <Controller
-                            control={form.control}
-                            name="gender"
-                            rules={validationRules.required("Gender")}
-                            render={({ field }) => {
-                              const normalizedVal =
-                                field.value === "1"
-                                  ? "Male"
-                                  : field.value === "2"
-                                  ? "Female"
-                                  : field.value === "3"
-                                  ? "Other"
-                                  : field.value || "";
-
-                              return (
-                                <ProfileSelect
-                                  value={normalizedVal}
-                                  onValueChange={field.onChange}
-                                >
-                                  <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select">
-                                      {getGenderLabel(normalizedVal) || "Select"}
-                                    </SelectValue>
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {DUMMY.genders.map((g) => (
-                                      <SelectItem key={g.value} value={g.value}>
-                                        {g.label}
-                                      </SelectItem>
-                                    ))}
-                                    {normalizedVal &&
-                                      !DUMMY.genders.some((g) => g.value === normalizedVal) && (
-                                        <SelectItem value={normalizedVal}>
-                                          {normalizedVal}
-                                        </SelectItem>
-                                      )}
-                                  </SelectContent>
-                                </ProfileSelect>
-                              );
-                            }}
-                          />
-                        </FormField>
-
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
+                            );
+                          }}
+                        />
+                      </FormField>
+                    </div>
+                  </CardContent>
+                </Card>
 
                 {/* ─── Professional Information ─── */}
                 <Card className="py-0">
@@ -701,7 +753,7 @@ function ProfileEditForm({ userId }: { userId: string }) {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
                       <FormField label="Role" required error={errors.userType?.message}>
                         <Controller
                           control={form.control}
@@ -901,7 +953,7 @@ function ProfileEditForm({ userId }: { userId: string }) {
                         />
                       </FormField>
 
-                      <div className="space-y-1.5">
+                      <div className="col-span-full min-w-0 space-y-1.5">
                         <FileUploadField
                           label="Certificate"
                           regId={userId}
@@ -933,17 +985,18 @@ function ProfileEditForm({ userId }: { userId: string }) {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                      <FormField label="Address" required error={errors.address?.message}>
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <FormField label="Address" className="@xl/fields:flex @xl/fields:flex-col" required error={errors.address?.message}>
                         <Textarea
                           {...register("address", validationRules.required("Address"))}
                           placeholder="Address"
+                          className="@xl/fields:grow"
                           rows={3}
                           aria-invalid={!!errors.address}
                         />
                       </FormField>
 
-                      <div className="space-y-3">
+                      <div className="min-w-0 space-y-4">
                         <FormField label="State" required error={errors.stateId?.message}>
                           <Controller
                             control={form.control}
@@ -1046,8 +1099,8 @@ function ProfileEditForm({ userId }: { userId: string }) {
                     </div>
                     <Separator className="mb-4 -mt-1" />
 
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                      <p className="text-sm text-muted-foreground sm:col-span-2">Leave recovery answers blank to keep the saved answers.</p>
+                    <div className="grid min-w-0 grid-cols-1 gap-4 @xl/fields:grid-cols-2">
+                      <p className="col-span-full text-sm text-muted-foreground">Leave recovery answers blank to keep the saved answers.</p>
                       <FormField label="Favorite Food" error={errors.favoriteFood?.message}>
                         <Input
                           {...register("favoriteFood", validationRules.noWhitespaceOnly("Favorite food"))}
@@ -1075,7 +1128,7 @@ function ProfileEditForm({ userId }: { userId: string }) {
                           placeholder="Mother's Name"
                         />
                       </FormField>
-                      <FormField label="Remark" error={errors.remark?.message}>
+                      <FormField label="Remark" className="col-span-full" error={errors.remark?.message}>
                         <Textarea
                           {...register("remark", validationRules.noWhitespaceOnly("Remark"))}
                           placeholder="Remark"
@@ -1084,72 +1137,21 @@ function ProfileEditForm({ userId }: { userId: string }) {
                     </div>
                   </CardContent>
                 </Card>
+
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleBackToProfile}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting} className="gap-2">
+                    <Save className="size-4" />
+                    Save Changes
+                  </Button>
+                </div>
               </div>
-
-              {/* ======= RIGHT: SIDEBAR ======= */}
-              <div className="space-y-4">
-                <Card className="py-0 bg-gradient-to-br from-primary/5 via-primary/2 to-transparent border-primary/10">
-                  <CardContent className="px-5 py-6 flex flex-col items-center text-center">
-                    <div className="flex items-center justify-center size-14 rounded-full bg-primary/10 mb-3">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="size-7 text-primary"
-                      >
-                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                        <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66" />
-                        <path d="m18 15-2-2" />
-                        <path d="m15 18-2-2" />
-                      </svg>
-                    </div>
-                    <h4 className="text-[15px] font-bold leading-snug">
-                      Keep Your Profile<br />Up to Date
-                    </h4>
-                    <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
-                      Your information helps us serve better and stay connected.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="py-0">
-                  <CardContent className="px-5 py-4 space-y-3">
-                    {[
-                      "Accurate information improves communication",
-                      "Helps in better coordination",
-                      "Keeps your account secure",
-                      "Supports a stronger Medical Sewa community",
-                    ].map((text, i) => (
-                      <div key={i} className="flex items-start gap-2.5">
-                        <CircleCheck className="size-5 text-emerald-500 shrink-0 mt-0.5" />
-                        <p className="text-[12px] text-muted-foreground leading-snug">
-                          {text}
-                        </p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-
-            {/* ── Bottom action bar ─────────────────────────────── */}
-            <Separator className="my-5" />
-            <div className="flex items-center justify-end gap-3 pb-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleBackToProfile}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting} className="gap-2">
-                <Save className="size-4" />
-                Save Changes
-              </Button>
             </div>
           </form>
         )}

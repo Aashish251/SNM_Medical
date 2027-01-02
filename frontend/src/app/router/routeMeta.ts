@@ -82,7 +82,7 @@ export const routeMeta: RouteMeta[] = [
   { path: ROUTE_ADMIN_MASTER_DEPARTMENT, title: "Master — Department", access: "protected", requiredRoles: ["admin"], layout: "dashboard" },
   { path: ROUTE_ADMIN_MASTER_AVAILABILITY, title: "Master — Availability", access: "protected", requiredRoles: ["admin"], layout: "dashboard" },
   { path: ROUTE_ADMIN_MASTER_SHIFT_TIME, title: "Master — Shift Time", access: "protected", requiredRoles: ["admin"], layout: "dashboard" },
-  { path: ROUTE_ADMIN_MASTER_LOCATION, title: "Master — Location", access: "protected", requiredRoles: ["admin"], layout: "dashboard" },
+  { path: ROUTE_ADMIN_MASTER_LOCATION, title: "Master — Seva Location", access: "protected", requiredRoles: ["admin"], layout: "dashboard" },
 ];
 
 export function getRouteMeta(path: string) {

@@ -1,4 +1,5 @@
 jest.mock("../services/websiteContent", () => ({ getPublishedSamagamTitle: jest.fn() }));
+jest.mock("../services/masterDataService", () => ({ listItems: async () => [{ id: 2, value: "Site A" }] }));
 jest.mock("../services/localDataStore", () => ({
   updateData: jest.fn(), getNextArrayId: (items) => items.length + 1,
 }));
@@ -23,7 +24,7 @@ it("uses the published title on both create paths, even for clients sending an o
   expect(chart.title).toBe("Published event");
   promisePool.execute.mockResolvedValue([[{ reg_id: 1, full_name: "Example", mobile_no: "9876543210", is_approved: 1 }]]);
   const saved = await createEntry({ ...details, title: "Another title", regId: 1,
-    name: "Example", contact: "9876543210", shift: "Morning" });
+    name: "Example", contact: "9876543210", shift: "Morning", sewaLocationId: 2 });
   expect(saved.chart).toMatchObject({ id: chart.id, title: "Published event" });
 });
 

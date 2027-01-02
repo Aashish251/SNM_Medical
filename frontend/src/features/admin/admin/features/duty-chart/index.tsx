@@ -66,6 +66,7 @@ export function DutyChart() {
   const handleCreate = async (values: Record<string, string>) => {
     await createEntry({
       department: values.department,
+      sewaLocationId: Number(values.sewaLocationId),
       date: values.date,
       name: values.name,
       contact: resolveContact(values.name, values.contact),
@@ -81,6 +82,7 @@ export function DutyChart() {
       chartId: row.chartId,
       entryId: row.entryId,
       body: {
+        sewaLocationId: Number(values.sewaLocationId),
         name: values.name,
         contact: resolveContact(values.name, values.contact),
         shift: values.shift,

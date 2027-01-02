@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import ExcelJS from "exceljs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveDailyReport } from "../daily-report/live-daily-report";
@@ -23,7 +24,7 @@ const cases = [
   ["daily", LiveDailyReport], ["master", LiveMasterReport], ["registration", LiveRegistrationReport],
 ] as const;
 
-it.each(cases)("%s displays and exports just the published title, even with a legacy draft", (type, Report) => {
+it.each(cases)("%s displays and exports just the published title, even with a legacy draft", async (type, Report) => {
   const title = "Samagam <East> & West";
   sessionStorage.setItem("report_" + type, JSON.stringify({ createdAt: Date.now(),
     data: { title: "Old event", samagamName: "Old event", reportTitle: "Old event" } }));
@@ -31,13 +32,25 @@ it.each(cases)("%s displays and exports just the published title, even with a le
   render(<MemoryRouter initialEntries={["/ms-admin/" + type + "-report"]}><Report /></MemoryRouter>);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
   expect(screen.queryByDisplayValue("Old event")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /export.*excel/i }));
+  const button = screen.getByRole("button", { name: /export.*excel/i });
+  fireEvent.click(button);
+  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
   const [, html, heading] = vi.mocked(downloadSpreadsheet).mock.calls[0];
-  const xml = new DOMParser().parseFromString(createSpreadsheet(html, heading), "application/xml");
-  const cells = Array.from(xml.getElementsByTagName("Data"), (cell) => cell.textContent);
+  const workbook = await new ExcelJS.Workbook().xlsx.load(await createSpreadsheet(html, heading));
+  const cells = workbook.worksheets[0].getColumn(1).values.slice(1);
   expect(cells[0]).toBe(title);
   expect(cells.filter((c) => c === title)).toHaveLength(1);
   expect(cells).not.toContain("Old event");
+});
+
+it("lets the user retry a failed Excel export", async () => {
+  publication.mockReturnValue({ data: { content: null } });
+  vi.mocked(downloadSpreadsheet).mockRejectedValueOnce(new Error("Download failed"));
+  render(<MemoryRouter><LiveDailyReport /></MemoryRouter>);
+  const button = screen.getByRole("button", { name: /export.*excel/i });
+  fireEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toContain("Could not export");
+  expect(button.hasAttribute("disabled")).toBe(false);
 });
 
 it.each(cases)("places the %s report heading with its print and export controls", (type, Report) => {
@@ -49,6 +62,12 @@ it.each(cases)("places the %s report heading with its print and export controls"
   if (type === "daily") expect(toolbar.getByLabelText("Report Date")).toBeTruthy();
   expect(toolbar.getByRole("button", { name: /^print/i })).toBeTruthy();
   expect(toolbar.getByRole("button", { name: /export.*excel/i })).toBeTruthy();
+});
+
+it.each(cases)("keeps %s exports available if the title request fails", (_type, Report) => {
+  publication.mockReturnValue({ isError: true });
+  render(<MemoryRouter><Report /></MemoryRouter>);
+  expect(screen.getByRole("button", { name: /export.*excel/i }).hasAttribute("disabled")).toBe(false);
 });
 
 it("preserves report access when the CMS has no current Samagam", () => {
@@ -70,10 +89,12 @@ it("prints master summaries with the visible values and recovers missing locatio
   } }));
   render(<MemoryRouter><LiveMasterReport /></MemoryRouter>);
   expect(document.querySelectorAll(".master-date-cell")).toHaveLength(2);
+  const originalTitle = document.title;
   const print = vi.spyOn(window, "print").mockImplementation(() => window.dispatchEvent(new Event("beforeprint")));
   fireEvent.click(screen.getByRole("button", { name: /print report/i }));
   expect(print).toHaveBeenCalledOnce();
   print.mockRestore();
+  expect(document.title).toBe("Master Report");
   const doc = document.querySelector("#master-print-sheet")!;
   expect(doc.querySelector("h1")?.textContent).toBe("Published event");
   expect(doc.querySelector("button,input,select")).toBeNull();
@@ -83,10 +104,11 @@ it("prints master summaries with the visible values and recovers missing locatio
   expect(rows(tables[0])[0]).toEqual([location, "7", "2", "9"]);
   expect(rows(tables[2])).toEqual([["15/11/2026", "7", "2", "9"], ["25/10/2026", "0", "0", "0"], ["Total", "7", "2", "9"]]);
   fireEvent(window, new Event("afterprint"));
+  expect(document.title).toBe(originalTitle);
   expect(document.querySelector("#master-print-sheet")).toBeNull();
 });
 
-it.each([false, true])("prints the daily chart with or without entered counts (populated=%s)", (populated) => {
+it.each([false, true])("prints the daily chart with or without entered counts (populated=%s)", async (populated) => {
   const title = "60th Samagam & Sewa";
   publication.mockReturnValue({ data: { content: { activeSamagamId: "s", samagams: [{ id: "s", title }] } } });
   if (populated) sessionStorage.setItem("report_daily", JSON.stringify({ createdAt: Date.now(), data: {
@@ -102,6 +124,10 @@ it.each([false, true])("prints the daily chart with or without entered counts (p
   expect(doc.querySelector("input,button")).toBeNull();
   const matrix = Array.from(doc.querySelectorAll("tr"), (row) => Array.from(row.cells, (cell) => cell.textContent));
   if (populated) {
+    const exportButton = screen.getByRole("button", { name: /export.*excel/i });
+    fireEvent.click(exportButton);
+    await waitFor(() => expect(exportButton.hasAttribute("disabled")).toBe(false));
+    expect(vi.mocked(downloadSpreadsheet).mock.calls[0][1]).toContain('>Grand Total</th><td>14</td>');
     expect(doc.body.textContent).toContain("23/01/2027");
     expect(matrix).toEqual([["Department", "Langar-2", "Clinic <East>"], ["OPD & Care", "3", "9"],
       ["IPD", "2", "0"], ["TOTAL", "5", "9"]]);

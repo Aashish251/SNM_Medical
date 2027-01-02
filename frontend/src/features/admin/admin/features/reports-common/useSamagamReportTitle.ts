@@ -7,5 +7,6 @@ export function useSamagamReportTitle(skip = false) {
   const ready = data !== undefined;
   const notice = ready ? "No current Samagam title is published." :
     isError ? "The Samagam title is unavailable. Refresh to retry." : "Loading Samagam title…";
-  return { title, ready, notice };
+  // A failed title lookup should not prevent exporting the report the user has entered.
+  return { title, ready, reportReady: ready || isError, notice };
 }

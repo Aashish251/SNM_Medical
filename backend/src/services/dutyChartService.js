@@ -1,7 +1,8 @@
 const { readData, updateData, getNextArrayId } = require("./localDataStore");
 const { promisePool } = require("../config/database");
 const { getPublishedSamagamTitle } = require("./websiteContent");
-const { ConflictError } = require("../utils/errorHandler");
+const { listItems } = require("./masterDataService");
+const { BadRequestError, ConflictError } = require("../utils/errorHandler");
 
 function ensureRequired(value, label) {
   if (!value && value !== 0) {
@@ -32,12 +33,17 @@ async function newChartDetails(payload) {
   return { ...details, title };
 }
 
-function normalizeEntryPayload(payload = {}) {
+async function normalizeEntryPayload(payload = {}) {
+  const id = payload.sewaLocationId;
+  if (!["number", "string"].includes(typeof id) || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
+    throw new BadRequestError("Select a Seva Location.");
+  }
   const entry = {
     regId: payload.regId != null && !Number.isNaN(Number(payload.regId)) ? Number(payload.regId) : null,
     name: payload.name,
     contact: payload.contact,
     shift: payload.shift,
+    sewaLocationId: Number(id),
     status: payload.status || "assigned",
   };
 
@@ -45,7 +51,39 @@ function normalizeEntryPayload(payload = {}) {
   ensureRequired(entry.contact, "Contact number");
   ensureRequired(entry.shift, "Duty shift");
 
-  return entry;
+  const locations = await listItems("sewalocation");
+  const location = locations.find((item) => Number(item.id) === entry.sewaLocationId);
+  if (!location?.value?.trim()) {
+    throw new BadRequestError("This Seva Location is no longer available. Select another location.");
+  }
+
+  const staff = await validateStaffApproval(entry.regId, entry.contact, entry.name);
+  // Keep the name used for this duty even if the master record is later retired.
+  return { ...entry, ...staff, sewaLocation: location.value.trim() };
+}
+
+function sameStaff(a, b) {
+  if (a.regId != null && b.regId != null) return Number(a.regId) === Number(b.regId);
+  const phone = (entry) => String(entry.contact || "").replace(/\D/g, "").slice(-10);
+  return phone(a).length === 10 && phone(a) === phone(b);
+}
+
+function checkLocationConflict(charts, date, duty, original) {
+  if (!duty.sewaLocationId || duty.status === "cancelled") return;
+
+  const day = String(date).slice(0, 10);
+  const shift = (value) => String(value).trim().toLowerCase().replace(/\s+/g, " ");
+  for (const chart of charts) {
+    if (String(chart.date).slice(0, 10) !== day) continue;
+    const conflict = chart.entries.find((entry) =>
+      entry !== original && entry.status !== "cancelled" &&
+      entry.sewaLocationId && Number(entry.sewaLocationId) !== Number(duty.sewaLocationId) &&
+      shift(entry.shift) === shift(duty.shift) && sameStaff(entry, duty)
+    );
+    if (conflict) {
+      throw new ConflictError(`${duty.name} already has a duty at ${conflict.sewaLocation} for this date and shift.`);
+    }
+  }
 }
 
 // Helper to flatten chart + entry into a single record for frontend
@@ -61,6 +99,8 @@ function summarizeEntry(entry, chart) {
     year: chart.year,
     name: entry.name,
     contact: entry.contact,
+    sewaLocationId: entry.sewaLocationId ?? null,
+    sewaLocation: entry.sewaLocation || "Unassigned",
     shift: entry.shift,
     status: entry.status || "assigned",
     createdAt: entry.createdAt,
@@ -277,6 +317,11 @@ exports.updateChart = async (chartId, payload) => {
       throw new Error("Duty chart not found");
     }
 
+    if (chart.date !== updates.date) {
+      for (const entry of chart.entries) {
+        checkLocationConflict(data.dutyCharts, updates.date, entry, entry);
+      }
+    }
     chart.department = updates.department;
     chart.date = updates.date;
     chart.year = new Date(updates.date).getFullYear();
@@ -307,12 +352,12 @@ exports.deleteChart = async (chartId) => {
 
 exports.createEntry = async (payload) => {
   const chartInput = await newChartDetails(payload);
-  const entryInput = normalizeEntryPayload(payload);
-  Object.assign(entryInput, await validateStaffApproval(entryInput.regId, entryInput.contact, entryInput.name));
+  const entryInput = await normalizeEntryPayload(payload);
   const timestamp = new Date().toISOString();
   let responsePayload;
 
   await updateData(async (data) => {
+    checkLocationConflict(data.dutyCharts, chartInput.date, entryInput);
     const chartYear = new Date(chartInput.date).getFullYear();
     let chart = data.dutyCharts.find(
       (item) =>
@@ -356,8 +401,7 @@ exports.createEntry = async (payload) => {
 };
 
 exports.updateEntry = async (chartId, entryId, payload) => {
-  const updates = normalizeEntryPayload(payload);
-  Object.assign(updates, await validateStaffApproval(updates.regId, updates.contact, updates.name));
+  const updates = await normalizeEntryPayload(payload);
   let updatedEntry = null;
 
   await updateData(async (data) => {
@@ -371,11 +415,8 @@ exports.updateEntry = async (chartId, entryId, payload) => {
       throw new Error("Duty chart entry not found");
     }
 
-    entry.regId = updates.regId;
-    entry.name = updates.name;
-    entry.contact = updates.contact;
-    entry.shift = updates.shift;
-    entry.status = updates.status;
+    checkLocationConflict(data.dutyCharts, chart.date, updates, entry);
+    Object.assign(entry, updates);
     entry.updatedAt = new Date().toISOString();
     chart.updatedAt = entry.updatedAt;
     updatedEntry = { ...entry };
@@ -414,11 +455,12 @@ exports.exportChart = async (chartId) => {
     throw new Error("Duty chart not found");
   }
 
-  const header = ["Sr No", "Name", "Contact No", "Duty Shift"];
+  const header = ["Sr No", "Name", "Contact No", "Seva Location", "Duty Shift"];
   const rows = chart.entries.map((entry, index) => [
     index + 1,
     entry.name,
     entry.contact,
+    entry.sewaLocation || "Unassigned",
     entry.shift,
   ]);
 

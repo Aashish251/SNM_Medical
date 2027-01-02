@@ -17,6 +17,8 @@ const LABELS: Record<string, string> = {
   state: "State",
   qualification: "Qualification",
   department: "Department",
+  location: "Seva Location",
+  sewalocation: "Seva Location",
   availability: "Availability",
   "shift-time": "Shift Time",
   "free-health-checkup": "Free Health Checkup",

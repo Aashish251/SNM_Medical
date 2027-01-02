@@ -70,7 +70,7 @@ const getStoredReg = (): StoredReg | null => {
 };
 
 export function LiveRegistrationReport() {
-  const { title, ready, notice } = useSamagamReportTitle();
+  const { title, reportReady, notice } = useSamagamReportTitle();
   const { data: masterLocations } = useGetMasterRecordsQuery({
     module: "sewalocation",
     search: "",
@@ -299,10 +299,7 @@ export function LiveRegistrationReport() {
     }
   };
 
-  // Export Excel matching RegistrationReport.html
-  const exportExcel = () => {
-    downloadSpreadsheet("Dispensary_Report", generateCleanReportHTML(), title);
-  };
+  const exportExcel = () => downloadSpreadsheet("Registration_Report", generateCleanReportHTML(), title);
 
   return (
     <ReportLayout>
@@ -347,7 +344,7 @@ export function LiveRegistrationReport() {
         title={title}
         notice={notice}
         description="Registration counts by Sewa location and date."
-        ready={ready}
+        ready={reportReady}
         onPrint={printReport}
         onExport={exportExcel}
         printLabel="Print"

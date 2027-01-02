@@ -10,20 +10,55 @@
       "department": "General OPD",
       "date": "2026-11-21",
       "year": 2026,
+      "entries": [],
+      "createdAt": "2026-11-21T16:45:20.501Z",
+      "updatedAt": "2027-01-02T09:08:42.408Z"
+    },
+    {
+      "id": 2,
+      "title": "60 Maharashtra Nirankari Sant Samagam",
+      "department": "Pharmacy",
+      "date": "2027-01-02",
+      "year": 2027,
       "entries": [
         {
           "id": 1,
-          "regId": 41,
-          "name": "ARADHANA BIRBAL GUPTA",
-          "contact": "7039364954",
+          "regId": 56,
+          "name": "AMIT KUMAR BIND",
+          "contact": "9616960463",
           "shift": "Morning (8.00 AM to 4.00 PM)",
           "status": "assigned",
-          "createdAt": "2026-11-21T16:45:20.501Z",
-          "updatedAt": "2026-11-21T16:45:20.501Z"
+          "createdAt": "2027-01-02T09:07:22.135Z",
+          "updatedAt": "2027-01-02T09:45:37.600Z",
+          "sewaLocationId": 2,
+          "sewaLocation": "Dispensary2"
         }
       ],
-      "createdAt": "2026-11-21T16:45:20.501Z",
-      "updatedAt": "2026-11-21T16:45:20.501Z"
+      "createdAt": "2027-01-02T09:07:22.135Z",
+      "updatedAt": "2027-01-02T09:45:37.600Z"
+    },
+    {
+      "id": 3,
+      "title": "60Th Maharashtra Nirankari Sant Samagam",
+      "department": "General OPD",
+      "date": "2027-01-02",
+      "year": 2027,
+      "entries": [
+        {
+          "id": 1,
+          "regId": 16,
+          "name": "ANIL C TRIPATHI",
+          "contact": "7977167734",
+          "shift": "Morning (8.00 AM to 4.00 PM)",
+          "sewaLocationId": 2,
+          "status": "assigned",
+          "sewaLocation": "Dispensary2",
+          "createdAt": "2027-01-02T09:57:25.640Z",
+          "updatedAt": "2027-01-02T09:57:25.640Z"
+        }
+      ],
+      "createdAt": "2027-01-02T09:57:25.640Z",
+      "updatedAt": "2027-01-02T09:57:25.640Z"
     }
   ],
   "reportBuilders": {}

@@ -105,7 +105,7 @@ export default function PatientRegistration() {
         email: values.email,
         address: values.address,
         guardianName: values.fatherOrSpouseName,
-        age: Number(values.age) || 0,
+        age: Number(values.age),
         gender: values.gender
           ? values.gender.charAt(0).toUpperCase() + values.gender.slice(1)
           : "",
@@ -175,6 +175,7 @@ export default function PatientRegistration() {
                 placeholder="Enter 10-digit mobile number"
                 error={errors.mobileNumber ?? null}
                 type="tel"
+                required
               />
 
               {/* Email */}
@@ -244,10 +245,12 @@ export default function PatientRegistration() {
                 label="Age"
                 register={register("age", {
                   ...validationRules.age,
+                  ...validationRules.required("Age"),
                 })}
                 placeholder="Enter age"
                 error={errors.age ?? null}
                 type="number"
+                required
               />
             </div>
 
@@ -266,10 +269,11 @@ export default function PatientRegistration() {
 
               <TextareaField
                 label="Disease / Symptoms"
-                register={register("diseaseSymptoms")}
+                register={register("diseaseSymptoms", validationRules.required("Disease / Symptoms"))}
                 placeholder="Describe disease or symptoms"
                 error={errors.diseaseSymptoms ?? null}
                 rows={4}
+                required
               />
             </div>
 
